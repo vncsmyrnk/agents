@@ -1,0 +1,79 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "policies": [
+    { "action": "tool.use", "resource": "read:*.env", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.env.*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.env.example", "effect": "allow" },
+    { "action": "tool.use", "resource": "read:*.pem", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.key", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.edgerc", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*/.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*/.gnupg/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*/.git/hooks/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*/.git/config", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*/.envrc", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*/.vscode/*", "effect": "deny" }
+  ],
+  "permissions": [
+    { "action": "*_*", "resource": "*", "effect": "ask" },
+    { "action": "generate_image", "resource": "*", "effect": "allow" },
+    { "action": "opencode_list_mcp_resources", "resource": "*", "effect": "allow" },
+    { "action": "opencode_read_mcp_resource", "resource": "*", "effect": "allow" },
+    { "action": "external_directory", "resource": "*", "effect": "ask" },
+    { "action": "external_directory", "resource": "~/.local/share/agent-memory/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "~/workspace/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "/tmp/opencode/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "/tmp/utilities-cryptsetup.*/.local/share/agent-memory/*", "effect": "allow" },
+    { "action": "edit", "resource": "~/.local/share/agent-memory/*", "effect": "allow" },
+    { "action": "edit", "resource": "/tmp/utilities-cryptsetup.*/.local/share/agent-memory/*", "effect": "allow" },
+    { "action": "edit", "resource": "~/workspace/*/.git/*", "effect": "deny" },
+    { "action": "edit", "resource": "~/workspace/*/.envrc", "effect": "deny" },
+    { "action": "github_*", "resource": "*", "effect": "allow" },
+    { "action": "context7_*", "resource": "*", "effect": "allow" },
+    { "action": "gcloud-observability_*", "resource": "*", "effect": "allow" },
+    { "action": "github_add_comment_to_pending_review", "resource": "*", "effect": "ask" },
+    { "action": "github_add_issue_comment", "resource": "*", "effect": "ask" },
+    { "action": "github_add_reply_to_pull_request_comment", "resource": "*", "effect": "ask" },
+    { "action": "github_assign_copilot_to_issue", "resource": "*", "effect": "ask" },
+    { "action": "github_create_branch", "resource": "*", "effect": "ask" },
+    { "action": "github_create_or_update_file", "resource": "*", "effect": "ask" },
+    { "action": "github_create_pull_request", "resource": "*", "effect": "ask" },
+    { "action": "github_create_pull_request_with_copilot", "resource": "*", "effect": "ask" },
+    { "action": "github_create_repository", "resource": "*", "effect": "ask" },
+    { "action": "github_delete_file", "resource": "*", "effect": "ask" },
+    { "action": "github_delete_repository", "resource": "*", "effect": "ask" },
+    { "action": "github_fork_repository", "resource": "*", "effect": "ask" },
+    { "action": "github_issue_write", "resource": "*", "effect": "ask" },
+    { "action": "github_merge_pull_request", "resource": "*", "effect": "ask" },
+    { "action": "github_pull_request_review_write", "resource": "*", "effect": "ask" },
+    { "action": "github_push_files", "resource": "*", "effect": "ask" },
+    { "action": "github_request_copilot_review", "resource": "*", "effect": "ask" },
+    { "action": "github_sub_issue_write", "resource": "*", "effect": "ask" },
+    { "action": "github_update_issue_comment", "resource": "*", "effect": "ask" },
+    { "action": "github_update_pull_request", "resource": "*", "effect": "ask" },
+    { "action": "github_update_pull_request_branch", "resource": "*", "effect": "ask" }
+  ],
+  "mcp": {
+    "servers": {
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp"
+      },
+      "github": {
+        "type": "remote",
+        "url": "https://api.githubcopilot.com/mcp"
+      },
+      "gcloud-observability": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@google-cloud/observability-mcp"
+        ]
+      }
+    }
+  },
+  "compaction": {
+    "background": false
+  }
+}

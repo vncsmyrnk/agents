@@ -22,10 +22,26 @@ cmd_claude() {
   exec claude "${argv[@]}" "$@"
 }
 
+cmd_opencode() {
+  local argv=(--standalone)
+  case "${1:-}" in
+  --agents-unattended)
+    shift
+    export AGENTS_UNATTENDED=1
+    argv+=(--auto)
+    ;;
+  esac
+  exec srt --settings "@OPENCODEDIR@/srt-settings.json" -- opencode "${argv[@]}" "$@"
+}
+
 case "${1:-}" in
 claude)
   shift
   cmd_claude "$@"
+  ;;
+opencode)
+  shift
+  cmd_opencode "$@"
   ;;
 *)
   usage >&2

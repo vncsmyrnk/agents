@@ -3,6 +3,7 @@ copilot-instructions.md
 /claude-unattended
 /*.tar.gz
 /.claude-out
+/.opencode-out
 /agents
 
 # http://www.gnu.org/software/automake
@@ -65,3 +66,6 @@ Makefile
 # Private, company-specific settings merged at install time
 /.claude/settings.private.json
 /.claude/default.mcp.private.json
+/.opencode/opencode.private.json
+/.opencode/cli.private.json
+/.opencode/srt-settings.private.json

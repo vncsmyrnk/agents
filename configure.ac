@@ -15,6 +15,13 @@ AC_ARG_WITH([copilotdir],
 )
 AC_SUBST([copilotdir])
 
+AC_ARG_WITH([opencodedir],
+    [AS_HELP_STRING([--with-opencode-dir=DIR], [Path to opencode])],
+    [opencodedir="$withval"],
+    [opencodedir="$HOME/.config/opencode"]
+)
+AC_SUBST([opencodedir])
+
 AC_PATH_PROG([SRT], [srt])
 
 AC_CONFIG_FILES([Makefile])

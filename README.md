@@ -16,22 +16,35 @@ This copies `AGENTS.md` into the locations each agent reads on startup:
 
 | Tool | Location |
 | --- | --- |
-| Claude Code | `~/.claude/CLAUDE.md`, `~/.claude/settings.json`, `~/.claude/unattended.json` |
+| Claude Code | `~/.claude/CLAUDE.md`, `~/.claude/settings.json`, `~/.claude/settings.unattended.json` |
 | GitHub Copilot | `~/.copilot/copilot-instructions.md`, `~/.copilot/settings.json` |
+| OpenCode | `~/.config/opencode/AGENTS.md`, `~/.config/opencode/opencode.json`, `~/.config/opencode/cli.json`, `~/.config/opencode/srt-settings.json` |
 
 ### Private settings
 
-Company- or machine-specific Claude Code settings (e.g. MCP permission rules
-naming internal tools) live in `.claude/settings.private.json`, which is
-gitignored. When present, `make install` merges it into the installed
-`~/.claude/settings.json` (requires `jq`): objects deep-merge and
-`permissions.allow`/`ask`/`deny` arrays are concatenated. Likewise, internal
-MCP servers live in `.claude/default.mcp.private.json` (gitignored) and are
-deep-merged into the installed `~/.claude/default.mcp.json`. Example:
+Company- or machine-specific settings (e.g. MCP permission rules naming internal tools) live in gitignored `*.private.json` files that `make install` merges into the installed configs (requires `jq`: objects deep-merge and arrays are concatenated):
+
+- Claude Code: `.claude/settings.private.json` → `~/.claude/settings.json`, `.claude/default.mcp.private.json` → `~/.claude/default.mcp.json`.
+- OpenCode: `.opencode/opencode.private.json` → `~/.config/opencode/opencode.json`, `.opencode/cli.private.json` → `~/.config/opencode/cli.json`, `.opencode/srt-settings.private.json` → `~/.config/opencode/srt-settings.json`.
+
+Example (`.claude/settings.private.json`):
 
 ```json
 { "permissions": { "allow": ["mcp__internal__read_tool"], "ask": ["mcp__internal__write_tool"] } }
 ```
+
+### Launcher (`agents`)
+
+`make install` installs the `agents` wrapper:
+
+- `agents claude [--agents-unattended] [args...]` — passes `--mcp-config ~/.claude/default.mcp.json` (and `--settings ~/.claude/settings.unattended.json` when unattended).
+- `agents opencode [--agents-unattended] [args...]` — wraps `opencode --standalone` in `srt` using `~/.config/opencode/srt-settings.json` (and sets `AGENTS_UNATTENDED=1` + `--auto` when unattended).
+
+Notes on OpenCode parity with Claude Code:
+
+- `srt` provides the OS-level filesystem/network sandbox (`--standalone` ensures the server and tools run inside `srt` rather than the host background service).
+- Remote MCP servers (`github`, `context7`) use OpenCode's native OAuth (`/mcps` or `opencode mcp auth`), or API-key headers via `.opencode/opencode.private.json`.
+- Claude-specific features without 1:1 OpenCode equivalents — bash `statusLine`, Claude marketplace plugins, and the unattended `SessionStart` shell hook — are intentionally omitted.
 
 ## Skills
 
@@ -43,6 +56,7 @@ Reusable [Agent Skills](https://code.claude.com/docs/en/skills) live under [`ski
 | --- | --- |
 | Claude Code | `~/.claude/skills/<name>` |
 | GitHub Copilot | `~/.copilot/skills/<name>` |
+| OpenCode | `~/.config/opencode/skills/<name>` |
 
 ### Included skills
 

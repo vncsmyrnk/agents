@@ -5,6 +5,9 @@ claudehooksdir = $(claudedir)/hooks
 copilotdir = @copilotdir@
 copilotskillsdir = $(copilotdir)
 
+opencodedir = @opencodedir@
+opencodeskillsdir = $(opencodedir)
+
 claudebuilddir =  .claude-out
 $(claudebuilddir):
 	mkdir $(claudebuilddir)
@@ -12,6 +15,10 @@ $(claudebuilddir):
 copilotbuilddir =  .copilot-out
 $(copilotbuilddir):
 	mkdir $(copilotbuilddir)
+
+opencodebuilddir =  .opencode-out
+$(opencodebuilddir):
+	mkdir $(opencodebuilddir)
 
 SKILLS = skills/add-agents-requirement/SKILL.md \
 	skills/brainstorm/SKILL.md \
@@ -26,12 +33,19 @@ EXTRA_DIST = \
 	.claude/settings.private.json \
 	.claude/default.mcp.json \
 	.claude/default.mcp.private.json \
+	.opencode/opencode.json \
+	.opencode/opencode.private.json \
+	.opencode/cli.json \
+	.opencode/cli.private.json \
+	.opencode/srt-settings.json \
+	.opencode/srt-settings.private.json \
 	AGENTS.md
 
 dist_claude_DATA = \
 	$(claudebuilddir)/CLAUDE.md \
 	$(claudebuilddir)/settings.json \
-	$(claudebuilddir)/default.mcp.json
+	$(claudebuilddir)/default.mcp.json \
+	.claude/settings.unattended.json
 
 dist_claudehooks_SCRIPTS = \
 	.claude/hooks/mcp-ask-unlisted.sh \
@@ -43,6 +57,7 @@ dist_claude_SCRIPTS = \
 agents: bin/agents
 	sed \
 		-e 's|@CLAUDEDIR[@]|$(claudedir)|g' \
+		-e 's|@OPENCODEDIR[@]|$(opencodedir)|g' \
 		< $< > $@
 	chmod u+x $@
 
@@ -92,3 +107,52 @@ $(copilotbuilddir)/copilot-instructions.md: AGENTS.md | $(copilotbuilddir)
 CLEANFILES += $(copilotbuilddir)/copilot-instructions.md
 
 nobase_dist_copilotskills_DATA = $(SKILLS)
+
+dist_opencode_DATA = \
+	$(opencodebuilddir)/AGENTS.md \
+	$(opencodebuilddir)/opencode.json \
+	$(opencodebuilddir)/cli.json \
+	$(opencodebuilddir)/srt-settings.json
+
+$(opencodebuilddir)/AGENTS.md: AGENTS.md | $(opencodebuilddir)
+	cp $< $@
+
+CLEANFILES += $(opencodebuilddir)/AGENTS.md
+
+$(opencodebuilddir)/opencode.json: .opencode/opencode.json .opencode/opencode.private.json | $(opencodebuilddir)
+	@if [ ! -f .opencode/opencode.private.json ]; then \
+		cp $< $@; \
+		exit 0; \
+	fi
+	./build/merge-json $^ > $@
+
+CLEANFILES += $(opencodebuilddir)/opencode.json
+
+.opencode/opencode.private.json:
+	echo "{}" > $@
+
+$(opencodebuilddir)/cli.json: .opencode/cli.json .opencode/cli.private.json | $(opencodebuilddir)
+	@if [ ! -f .opencode/cli.private.json ]; then \
+		cp $< $@; \
+		exit 0; \
+	fi
+	./build/merge-json $^ > $@
+
+CLEANFILES += $(opencodebuilddir)/cli.json
+
+.opencode/cli.private.json:
+	echo "{}" > $@
+
+$(opencodebuilddir)/srt-settings.json: .opencode/srt-settings.json .opencode/srt-settings.private.json | $(opencodebuilddir)
+	@if [ ! -f .opencode/srt-settings.private.json ]; then \
+		cp $< $@; \
+		exit 0; \
+	fi
+	./build/merge-json $^ > $@
+
+CLEANFILES += $(opencodebuilddir)/srt-settings.json
+
+.opencode/srt-settings.private.json:
+	echo "{}" > $@
+
+nobase_dist_opencodeskills_DATA = $(SKILLS)
