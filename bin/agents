@@ -32,17 +32,7 @@ cmd_opencode() {
     ;;
   esac
 
-  local caddy_pid=""
-  local caddyfile="@OPENCODEDIR@/Caddyfile"
-  if [[ -f "$caddyfile" ]] && command -v caddy >/dev/null 2>&1 && command -v gh >/dev/null 2>&1; then
-    local gh_token=""
-    if gh_token="$(gh auth token 2>/dev/null)" && [[ -n "$gh_token" ]]; then
-      GITHUB_MCP_TOKEN="$gh_token" caddy run --config "$caddyfile" --adapter caddyfile >/dev/null 2>&1 &
-      caddy_pid=$!
-      unset gh_token
-      trap '[[ -n "${caddy_pid:-}" ]] && kill "$caddy_pid" 2>/dev/null || true' EXIT INT TERM
-    fi
-  fi
+@OPENCODE_CADDY_SH@
 
   srt --settings "@OPENCODEDIR@/srt-settings.json" -- opencode "${argv[@]}" "$@"
 }

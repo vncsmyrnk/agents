@@ -8,19 +8,19 @@ AC_ARG_WITH([claude-dir],
 )
 AC_SUBST([claudedir])
 
-AC_ARG_WITH([copilot-dir],
-    [AS_HELP_STRING([--with-copilot-dir=DIR], [Path to copilot])],
-    [copilotdir="$withval"],
-    [copilotdir="$HOME/.copilot"]
-)
-AC_SUBST([copilotdir])
-
 AC_ARG_WITH([opencode-dir],
     [AS_HELP_STRING([--with-opencode-dir=DIR], [Path to opencode])],
     [opencodedir="$withval"],
     [opencodedir="$HOME/.config/opencode"]
 )
 AC_SUBST([opencodedir])
+
+AC_ARG_WITH([private-config],
+    [AS_HELP_STRING([--with-private-config=FILE], [Path to private config overlay])],
+    [privateconfig="$withval"],
+    [privateconfig="$HOME/.config/agents/private.json"]
+)
+AC_SUBST([privateconfig])
 
 AC_PATH_PROG([JQ], [jq])
 AS_IF([test -z "$JQ"], [AC_MSG_ERROR([jq is required to build and run hooks])])
@@ -30,9 +30,9 @@ AS_IF([test -z "$SRT"], [AC_MSG_WARN([srt not found; 'agents opencode' requires 
 
 AC_PATH_PROG([CADDY], [caddy])
 AS_IF([test -z "$CADDY"],
-    [AC_MSG_WARN([caddy v2 not found; 'agents opencode' GitHub MCP proxy requires caddy v2 at runtime])],
+    [AC_MSG_WARN([caddy v2 not found; 'agents opencode' MCP proxy requires caddy v2 at runtime])],
     [AS_IF([! "$CADDY" version >/dev/null 2>&1],
-        [AC_MSG_WARN([installed caddy is not v2; 'agents opencode' GitHub MCP proxy requires caddy v2 at runtime])])])
+        [AC_MSG_WARN([installed caddy is not v2; 'agents opencode' MCP proxy requires caddy v2 at runtime])])])
 
 AC_CONFIG_FILES([Makefile])
 AC_OUTPUT

@@ -1,0 +1,174 @@
+{
+  "filesystem": {
+    "allowDirs": [
+      "~/.local/share/agent-memory",
+      "~/workspace",
+      "/tmp/utilities-cryptsetup.*/.local/share/agent-memory"
+    ],
+    "allowEdit": [
+      "~/.local/share/agent-memory",
+      "/tmp/utilities-cryptsetup.*/.local/share/agent-memory"
+    ],
+    "denyEdit": [
+      "~/workspace/**/.git/**",
+      "~/workspace/**/.envrc"
+    ],
+    "denyRead": [
+      "**/.edgerc",
+      "**/.env",
+      "**/.env.*",
+      "**/*.pem",
+      "**/*.key"
+    ]
+  },
+  "network": {
+    "proxyAddr": "127.0.0.2:19876",
+    "allowedDomains": [
+      "*.anthropic.com",
+      "*.claude.com",
+      "*.githubcopilot.com",
+      "*.github.com",
+      "*.githubusercontent.com",
+      "*.sscdn.co",
+      "registry.npmjs.org",
+      "stackoverflow.com",
+      "go.dev",
+      "*.golang.org",
+      "github.com",
+      "mcp.context7.com",
+      "mcp.figma.com",
+      "direnv.net",
+      "www.gnu.org",
+      "just.systems",
+      "taskfile.dev",
+      "docs.deno.com",
+      "www.nushell.sh",
+      "doc.rust-lang.org",
+      "docs.rs",
+      "elv.sh",
+      "pkg.go.dev",
+      "toml.io",
+      "mariadb.com",
+      "*.mariadb.org",
+      "galeracluster.com",
+      "*.googleapis.com",
+      "*.figma.com"
+    ]
+  },
+  "notifications": {
+    "sound": "/usr/share/sounds/freedesktop/stereo/dialog-information.oga"
+  },
+  "mcp": {
+    "context7": {
+      "type": "remote",
+      "url": "https://mcp.context7.com/mcp",
+      "claude": {
+        "type": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@upstash/context7-mcp"
+        ],
+        "headersHelper": "printf '{\"Authorization\":\"Bearer %s\"}' \"$(sops exec-env ~/.config/utilities/sops/claude-code.env \"printenv CONTEXT7_API_KEY\")\""
+      },
+      "allow": [
+        "*"
+      ]
+    },
+    "github": {
+      "type": "remote",
+      "url": "https://api.githubcopilot.com/mcp",
+      "auth": {
+        "bearerCmd": "gh auth token"
+      },
+      "allow": [
+        "*"
+      ],
+      "ask": [
+        "add_comment_to_pending_review",
+        "add_issue_comment",
+        "add_reply_to_pull_request_comment",
+        "assign_copilot_to_issue",
+        "create_branch",
+        "create_or_update_file",
+        "create_pull_request",
+        "create_pull_request_with_copilot",
+        "create_repository",
+        "delete_file",
+        "delete_repository",
+        "fork_repository",
+        "issue_write",
+        "merge_pull_request",
+        "pull_request_review_write",
+        "push_files",
+        "request_copilot_review",
+        "sub_issue_write",
+        "update_issue_comment",
+        "update_pull_request",
+        "update_pull_request_branch"
+      ]
+    },
+    "gcloud-observability": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "@google-cloud/observability-mcp"
+      ],
+      "allow": [
+        "*"
+      ]
+    }
+  },
+  "claude": {
+    "model": "opus[1m]",
+    "effortLevel": "medium",
+    "idleCompaction": false,
+    "autoCompactEnabled": false,
+    "extraAllow": [
+      "mcp__gopls",
+      "mcp__claude-artifacts__db_get"
+    ],
+    "enabledPlugins": {
+      "superpowers@superpowers-marketplace": true,
+      "context7@context7-marketplace": true,
+      "gopls-lsp@claude-plugins-official": true,
+      "frontend-design@claude-plugins-official": true,
+      "figma@claude-plugins-official": true
+    },
+    "extraKnownMarketplaces": {
+      "superpowers-marketplace": {
+        "source": {
+          "source": "github",
+          "repo": "obra/superpowers-marketplace"
+        }
+      },
+      "context7-marketplace": {
+        "source": {
+          "source": "github",
+          "repo": "upstash/context7"
+        }
+      }
+    },
+    "statusLine": {
+      "type": "command",
+      "command": "bash ~/.claude/statusline-command.sh"
+    }
+  },
+  "opencode": {
+    "compaction": {
+      "background": false
+    },
+    "cli": {
+      "theme": {
+        "name": "opencode"
+      },
+      "session": {
+        "thinking": "show"
+      },
+      "tabs": {
+        "mode": "auto"
+      }
+    }
+  }
+}

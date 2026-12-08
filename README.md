@@ -1,8 +1,6 @@
 [![GitHub main branch check runs](https://img.shields.io/github/check-runs/vncsmyrnk/agents/main?style=plastic&logo=github&label=CI%20workflow)](https://github.com/vncsmyrnk/agents/actions/workflows/ci.yaml)
 
-A single, generic [`AGENTS.md`](AGENTS.md) shared across every AI CLI agent. It defines the **behavioral base layer** — *how* an agent should work (clarify, plan, get approval, journal, document, commit) — independent of any specific project.
-
-Instead of maintaining one instruction file per tool, this repo keeps one source of truth.
+A single, generic [`AGENTS.md`](AGENTS.md) and [`config.json`](config.json) shared across AI CLI agents. `AGENTS.md` defines the **behavioral base layer** — *how* an agent should work (clarify, plan, get approval, journal, document, commit) — while `config.json` defines the shared **configuration contract** (filesystem/network sandbox, MCP servers, permissions, notifications) compiled into each agent's native format at build time.
 
 ## Install
 
@@ -12,25 +10,36 @@ autoreconf -fi
 make && make install
 ```
 
-This copies `AGENTS.md` into the locations each agent reads on startup:
+This compiles `AGENTS.md` and `config.json` into the locations each agent reads on startup:
 
 | Tool | Location |
 | --- | --- |
-| Claude Code | `~/.claude/CLAUDE.md`, `~/.claude/settings.json`, `~/.claude/settings.unattended.json` |
-| GitHub Copilot | `~/.copilot/copilot-instructions.md`, `~/.copilot/settings.json` |
+| Claude Code | `~/.claude/CLAUDE.md`, `~/.claude/settings.json`, `~/.claude/settings.unattended.json`, `~/.claude/default.mcp.json` |
 | OpenCode | `~/.config/opencode/AGENTS.md`, `~/.config/opencode/opencode.json`, `~/.config/opencode/cli.json`, `~/.config/opencode/srt-settings.json`, `~/.config/opencode/Caddyfile` |
 
-### Private settings
+### Private settings (`~/.config/agents/private.json`)
 
-Company- or machine-specific settings (e.g. MCP permission rules naming internal tools) live in gitignored `*.private.json` files that `make install` merges into the installed configs (requires `jq`: objects deep-merge and arrays are concatenated):
+Company- or machine-specific settings live in `~/.config/agents/private.json` (configurable via `./configure --with-private-config=FILE`). During `make`, `build/merge-json` deep-merges `config.json` with `private.json` (concatenating arrays) before `build/compile-config` translates the merged contract into all Claude Code, OpenCode, Caddy, and `agents` launcher outputs.
 
-- Claude Code: `.claude/settings.private.json` → `~/.claude/settings.json`, `.claude/default.mcp.private.json` → `~/.claude/default.mcp.json`.
-- OpenCode: `.opencode/opencode.private.json` → `~/.config/opencode/opencode.json`, `.opencode/cli.private.json` → `~/.config/opencode/cli.json`, `.opencode/srt-settings.private.json` → `~/.config/opencode/srt-settings.json`.
-
-Example (`.claude/settings.private.json`):
+Example (`~/.config/agents/private.json`):
 
 ```json
-{ "permissions": { "allow": ["mcp__internal__read_tool"], "ask": ["mcp__internal__write_tool"] } }
+{
+  "network": {
+    "allowedDomains": ["*.example.internal"]
+  },
+  "mcp": {
+    "internal-gw": {
+      "type": "remote",
+      "url": "https://mcp.example.internal/mcp",
+      "auth": {
+        "bearerCmd": "sops exec-env ~/.config/sops/env 'printenv INTERNAL_MCP_KEY'"
+      },
+      "allow": ["read_tool"],
+      "ask": ["write_tool"]
+    }
+  }
+}
 ```
 
 ### Launcher (`agents`)
@@ -38,13 +47,7 @@ Example (`.claude/settings.private.json`):
 `make install` installs the `agents` wrapper:
 
 - `agents claude [--agents-unattended] [args...]` — passes `--mcp-config ~/.claude/default.mcp.json` (and `--settings ~/.claude/settings.unattended.json` when unattended).
-- `agents opencode [--agents-unattended] [args...]` — wraps `opencode --standalone` in `srt` using `~/.config/opencode/srt-settings.json` (and sets `AGENTS_UNATTENDED=1` + `--auto` when unattended).
-
-Notes on OpenCode parity with Claude Code:
-
-- `srt` provides the OS-level filesystem/network sandbox (`--standalone` ensures the server and tools run inside `srt` rather than the host background service).
-- Remote MCP servers: `github` connects through a host-side Caddy v2 reverse proxy launched by `agents opencode` (injecting `gh auth token` outside `srt`); `context7` uses OpenCode's native OAuth (`/mcps` or `opencode mcp auth`) or API-key headers via `.opencode/opencode.private.json`.
-- Claude-specific features without 1:1 OpenCode equivalents — bash `statusLine`, Claude marketplace plugins, and the unattended `SessionStart` shell hook — are intentionally omitted.
+- `agents opencode [--agents-unattended] [args...]` — starts a single host-side Caddy v2 reverse proxy on `127.0.0.2:19876` (evaluating each MCP server's `auth.bearerCmd` on the host so tokens never enter the sandbox) and wraps `opencode --standalone` in `srt` using `~/.config/opencode/srt-settings.json` (setting `AGENTS_UNATTENDED=1` + `--auto` when unattended).
 
 ## Skills
 
@@ -55,7 +58,6 @@ Reusable [Agent Skills](https://code.claude.com/docs/en/skills) live under [`ski
 | Tool | Location |
 | --- | --- |
 | Claude Code | `~/.claude/skills/<name>` |
-| GitHub Copilot | `~/.copilot/skills/<name>` |
 | OpenCode | `~/.config/opencode/skills/<name>` |
 
 ### Included skills
@@ -86,7 +88,7 @@ All agents use `~/.local/share/agent-memory/`, outside project storage:
 | Reusable scripts | `scripts/` |
 | Shared retrieval index | `index.md` |
 
-Vendor-specific directories such as `~/.claude` and `~/.copilot` remain tool
+Vendor-specific directories such as `~/.claude` and `~/.config/opencode` remain tool
 configuration and installation locations, not knowledge-base roots. Canonical
 project documentation stays in its project; temporary scripts stay in local,
 non-project session storage. Existing indexed legacy records remain readable;

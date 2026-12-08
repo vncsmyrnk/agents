@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - run: ./build/merge-json --self-test
+      - run: ./build/compile-config --self-test
 
       - run: autoreconf --install --force
       - run: ./configure

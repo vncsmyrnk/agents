@@ -1,0 +1,461 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo "usage: $0 <target> <config.json>"
+  echo
+  echo "targets:"
+  echo "  claude-settings    Print .claude/settings.json"
+  echo "  claude-mcp         Print .claude/default.mcp.json"
+  echo "  opencode-config    Print .opencode/opencode.json"
+  echo "  opencode-cli       Print .opencode/cli.json"
+  echo "  opencode-srt       Print .opencode/srt-settings.json"
+  echo "  opencode-caddyfile Print .opencode/Caddyfile"
+  echo "  opencode-caddy-sh  Print bash snippet for agents opencode Caddy startup"
+}
+
+emit_claude_settings() {
+  local cfg="$1"
+  jq '
+    def claude_mcp_perms($key):
+      [
+        (.mcp // {} | to_entries[] as $srv |
+          (($srv.value[$key] // [])[] |
+            if . == "*" then
+              "mcp__\($srv.key)"
+            else
+              "mcp__\($srv.key)__\(.)"
+            end
+          )
+        )
+      ];
+
+    {
+      permissions: {
+        defaultMode: "acceptEdits",
+        additionalDirectories: (.filesystem.allowDirs // []),
+        denyRead: (
+          [(.filesystem.denyRead // [])[] | select(. != "**/.edgerc") | "Read(\(.))"] +
+          [(.filesystem.denyEdit // [])[] | "Edit(\(.))"]
+        ),
+        allow: (
+          claude_mcp_perms("allow") +
+          (.claude.extraAllow // []) +
+          [(.filesystem.allowEdit // [])[] |
+            if startswith("/") then "Edit(/\(. )/**)" else "Edit(\(. )/**)" end
+          ]
+        ),
+        ask: claude_mcp_perms("ask")
+      },
+      model: .claude.model,
+      enabledPlugins: .claude.enabledPlugins,
+      extraKnownMarketplaces: .claude.extraKnownMarketplaces,
+      idleCompaction: .claude.idleCompaction,
+      autoCompactEnabled: .claude.autoCompactEnabled,
+      sandbox: {
+        enabled: true,
+        allowUnsandboxedCommands: false,
+        autoAllowBashIfSandboxed: true,
+        network: {
+          allowedDomains: ((.network.allowedDomains // []) | unique)
+        },
+        filesystem: {
+          denyRead: (
+            ["/tmp/utilities-cryptsetup*", "/home", "/etc"] +
+            (.filesystem.denyRead // []) +
+            [
+              "/tmp/utilities-cryptsetup.*/.claude/.credentials.json",
+              "/tmp/utilities-cryptsetup.*/.claude/sessions",
+              "/tmp/claude-srt-unattended*",
+              "/var/run/docker.sock",
+              "/run/docker.sock",
+              "/run/user/1000/bus",
+              "/run/user/1000/keyring",
+              "/run/user/1000/gnupg",
+              "/run/user/1000/gcr"
+            ]
+          ),
+          allowRead: [
+            "/etc/ssl",
+            "/etc/ca-certificates",
+            "/etc/pki",
+            "/etc/hosts",
+            "/etc/resolv.conf",
+            "/etc/nsswitch.conf",
+            "~/.local/share/agent-memory",
+            "/tmp/utilities-cryptsetup.*/.local/share/agent-memory",
+            "/tmp/utilities-cryptsetup.*/.claude"
+          ],
+          denyWrite: [
+            "/tmp/utilities-cryptsetup*",
+            "~/dotfiles/agents",
+            "~/workspace/**/.git/hooks",
+            "~/workspace/**/.git/config",
+            "~/workspace/**/.envrc",
+            "~/workspace/**/.vscode"
+          ],
+          allowWrite: [
+            "/tmp",
+            "~/.claude",
+            "~/.local/share/agent-memory",
+            "~/workspace",
+            "/tmp/utilities-cryptsetup.*/.local/share/agent-memory",
+            "/tmp/utilities-cryptsetup.*/.claude"
+          ]
+        }
+      },
+      hooks: {
+        PreToolUse: [
+          {
+            matcher: "mcp__.*",
+            hooks: [
+              {
+                type: "command",
+                command: "sh ~/.claude/hooks/mcp-ask-unlisted.sh"
+              }
+            ]
+          },
+          {
+            matcher: "Bash",
+            hooks: [
+              {
+                type: "command",
+                command: "sh ~/.claude/hooks/bash-ask-network.sh"
+              }
+            ]
+          }
+        ],
+        Notification: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: "paplay \(.notifications.sound)"
+              }
+            ]
+          }
+        ]
+      },
+      effortLevel: .claude.effortLevel,
+      statusLine: .claude.statusLine
+    }
+  ' "$cfg"
+}
+
+emit_claude_mcp() {
+  local cfg="$1"
+  jq '
+    {
+      mcpServers: (
+        (.mcp // {}) | with_entries(
+          .value = (
+            if .value.claude then
+              .value.claude
+            elif .value.type == "local" then
+              {
+                command: .value.command[0],
+                args: (.value.command[1:] // [])
+              }
+            else
+              {
+                type: "http",
+                url: .value.url
+              }
+              + (if .value.auth.bearerCmd then
+                  { headersHelper: "printf '\''{\"Authorization\":\"Bearer %s\"}'\'' \"$(\(.value.auth.bearerCmd))\"" }
+                else {} end)
+              + (if .value.auth.oauth then
+                  { oauth: .value.auth.oauth }
+                else {} end)
+            end
+          )
+        )
+      )
+    }
+  ' "$cfg"
+}
+
+emit_opencode_config() {
+  local cfg="$1"
+  jq '
+    def norm: gsub("[^a-zA-Z0-9_-]"; "_");
+    def oc_mcp_perms($effect):
+      [
+        (.mcp // {} | to_entries[] as $srv |
+          (($srv.value[$effect] // [])[] |
+            if . == "*" then
+              { action: "\($srv.key | norm)_*", resource: "*", effect: $effect }
+            else
+              { action: "\($srv.key | norm)_\(. | norm)", resource: "*", effect: $effect }
+            end
+          )
+        )
+      ];
+
+    (.network.proxyAddr // "127.0.0.2:19876") as $proxy |
+    {
+      "$schema": "https://opencode.ai/config.json",
+      policies: [
+        { action: "tool.use", resource: "read:*.env", effect: "deny" },
+        { action: "tool.use", resource: "read:*.env.*", effect: "deny" },
+        { action: "tool.use", resource: "read:*.env.example", effect: "allow" },
+        { action: "tool.use", resource: "read:*.pem", effect: "deny" },
+        { action: "tool.use", resource: "read:*.key", effect: "deny" },
+        { action: "tool.use", resource: "read:*.edgerc", effect: "deny" },
+        { action: "tool.use", resource: "read:*/.ssh/*", effect: "deny" },
+        { action: "tool.use", resource: "read:*/.gnupg/*", effect: "deny" },
+        { action: "tool.use", resource: "edit:*/.git/hooks/*", effect: "deny" },
+        { action: "tool.use", resource: "edit:*/.git/config", effect: "deny" },
+        { action: "tool.use", resource: "edit:*/.envrc", effect: "deny" },
+        { action: "tool.use", resource: "edit:*/.vscode/*", effect: "deny" }
+      ],
+      permissions: (
+        [
+          { action: "*_*", resource: "*", effect: "ask" },
+          { action: "generate_image", resource: "*", effect: "allow" },
+          { action: "opencode_list_mcp_resources", resource: "*", effect: "allow" },
+          { action: "opencode_read_mcp_resource", resource: "*", effect: "allow" },
+          { action: "external_directory", resource: "*", effect: "ask" }
+        ] +
+        [(.filesystem.allowDirs // [])[] | { action: "external_directory", resource: "\(.)/*", effect: "allow" }] +
+        [
+          { action: "external_directory", resource: "/tmp/opencode/*", effect: "allow" }
+        ] +
+        [(.filesystem.allowEdit // [])[] | { action: "edit", resource: "\(.)/*", effect: "allow" }] +
+        [
+          { action: "edit", resource: "~/workspace/*/.git/*", effect: "deny" },
+          { action: "edit", resource: "~/workspace/*/.envrc", effect: "deny" }
+        ] +
+        oc_mcp_perms("allow") +
+        oc_mcp_perms("ask")
+      ),
+      mcp: {
+        servers: (
+          (.mcp // {}) | with_entries(
+            .value = (
+              if .value.type == "local" then
+                {
+                  type: "local",
+                  command: .value.command
+                }
+              elif .value.auth.bearerCmd then
+                {
+                  type: "remote",
+                  url: (
+                    (.value.url | sub("^https?://[^/]+"; "")) as $path |
+                    "http://\($proxy)/\(.key)\(if ($path | length) > 0 then $path else "/mcp" end)"
+                  ),
+                  oauth: false
+                }
+              elif .value.auth.oauth then
+                {
+                  type: "remote",
+                  url: .value.url,
+                  oauth: (
+                    {}
+                    + (if .value.auth.oauth.clientId then { client_id: .value.auth.oauth.clientId } else {} end)
+                    + (if .value.auth.oauth.callbackPort then { callback_port: .value.auth.oauth.callbackPort } else {} end)
+                  )
+                }
+              else
+                {
+                  type: "remote",
+                  url: .value.url
+                }
+              end
+            )
+          )
+        )
+      },
+      compaction: (.opencode.compaction // { background: false })
+    }
+  ' "$cfg"
+}
+
+emit_opencode_cli() {
+  local cfg="$1"
+  jq '
+    { "$schema": "https://opencode.ai/v2/cli.json" }
+    + (.opencode.cli // {})
+    + {
+      attention: {
+        notifications: true,
+        sound: true,
+        sounds: {
+          default: .notifications.sound
+        }
+      }
+    }
+  ' "$cfg"
+}
+
+emit_opencode_srt() {
+  local cfg="$1"
+  jq '
+    (.network.proxyAddr // "127.0.0.2:19876") as $proxy |
+    {
+      network: {
+        allowedDomains: (
+          [$proxy, "opencode.ai", "*.opencode.ai", "models.dev", "*.models.dev", "*.openai.com"] +
+          (.network.allowedDomains // [])
+          | unique
+        ),
+        deniedDomains: []
+      },
+      filesystem: {
+        denyRead: (
+          ["/tmp/utilities-cryptsetup*", "/home", "/etc"] +
+          (.filesystem.denyRead // []) +
+          [
+            "/var/run/docker.sock",
+            "/run/docker.sock",
+            "/run/user/1000/bus",
+            "/run/user/1000/keyring",
+            "/run/user/1000/gnupg",
+            "/run/user/1000/gcr"
+          ]
+        ),
+        allowRead: [
+          ".",
+          "/etc/ssl",
+          "/etc/ca-certificates",
+          "/etc/pki",
+          "/etc/hosts",
+          "/etc/resolv.conf",
+          "/etc/nsswitch.conf",
+          "/usr/share/sounds",
+          "~/.local/share/agent-memory",
+          "/tmp/utilities-cryptsetup.*/.local/share/agent-memory",
+          "~/.config/opencode",
+          "~/.local/share/opencode",
+          "~/.cache/opencode",
+          "~/.local/state/opencode"
+        ],
+        denyWrite: [
+          "/tmp/utilities-cryptsetup*",
+          "~/workspace/**/.git/hooks",
+          "~/workspace/**/.git/config",
+          "~/workspace/**/.envrc",
+          "~/workspace/**/.vscode"
+        ],
+        allowWrite: [
+          ".",
+          "/tmp",
+          "~/.local/share/agent-memory",
+          "~/workspace",
+          "/tmp/utilities-cryptsetup.*/.local/share/agent-memory",
+          "~/.config/opencode",
+          "~/.local/share/opencode",
+          "~/.cache/opencode",
+          "~/.local/state/opencode"
+        ]
+      }
+    }
+  ' "$cfg"
+}
+
+emit_opencode_caddyfile() {
+  local cfg="$1"
+  jq -r '
+    def env_name: ascii_upcase | gsub("[^A-Z0-9_]"; "_") | "AGENTS_MCP_TOKEN_\(.)";
+    (.network.proxyAddr // "127.0.0.2:19876") as $proxy |
+    ($proxy | split(":")[0]) as $host |
+    ($proxy | split(":")[1]) as $port |
+    "{\n\tadmin off\n\tauto_https off\n}\n\nhttp://:\($port) {\n\tbind \($host)\n" +
+    (
+      [
+        (.mcp // {} | to_entries[] | select(.value.auth.bearerCmd != null) |
+          (.value.url | capture("^(?<origin>https?://[^/]+)")) as $u |
+          "\thandle_path /\(.key)/* {\n\t\treverse_proxy \($u.origin) {\n\t\t\theader_up Host {upstream_hostport}\n\t\t\theader_up Authorization \"Bearer {env.\(.key | env_name)}\"\n\t\t\tflush_interval -1\n\t\t}\n\t}"
+        )
+      ] | join("\n\n")
+    ) +
+    "\n}"
+  ' "$cfg"
+}
+
+emit_opencode_caddy_sh() {
+  local cfg="$1"
+  jq -r '
+    def env_name: ascii_upcase | gsub("[^A-Z0-9_]"; "_") | "AGENTS_MCP_TOKEN_\(.)";
+    [
+      "  local caddy_pid=\"\"",
+      "  local caddyfile=\"@OPENCODEDIR@/Caddyfile\"",
+      "  if [[ -f \"$caddyfile\" ]] && command -v caddy >/dev/null 2>&1; then",
+      "    local -a caddy_env=()",
+      "    local _tok=\"\"",
+      (
+        .mcp // {} | to_entries[] | select(.value.auth.bearerCmd != null) |
+        "    if _tok=\"$(\(.value.auth.bearerCmd) 2>/dev/null)\" && [[ -n \"$_tok\" ]]; then\n      caddy_env+=(\"\(.key | env_name)=$_tok\")\n    fi"
+      ),
+      "    unset _tok",
+      "    if [[ ${#caddy_env[@]} -gt 0 ]]; then",
+      "      env \"${caddy_env[@]}\" caddy run --config \"$caddyfile\" --adapter caddyfile >/dev/null 2>&1 &",
+      "      caddy_pid=$!",
+      "      unset caddy_env",
+      "      trap '\''[[ -n \"${caddy_pid:-}\" ]] && kill \"$caddy_pid\" 2>/dev/null || true'\'' EXIT INT TERM",
+      "    fi",
+      "  fi"
+    ] | join("\n")
+  ' "$cfg"
+}
+
+self_test() {
+  local dir
+  dir="$(cd "$(dirname "$0")/.." && pwd)"
+  local cfg="$dir/config.json"
+  local tmp
+  tmp="$(mktemp -d)"
+  trap "rm -rf '$tmp'" EXIT
+
+  "$0" claude-settings "$cfg" >"$tmp/claude-settings.json"
+  "$0" claude-mcp "$cfg" >"$tmp/claude-mcp.json"
+  "$0" opencode-config "$cfg" >"$tmp/opencode.json"
+  "$0" opencode-cli "$cfg" >"$tmp/cli.json"
+  "$0" opencode-srt "$cfg" >"$tmp/srt-settings.json"
+  "$0" opencode-caddyfile "$cfg" >"$tmp/Caddyfile"
+  "$0" opencode-caddy-sh "$cfg" >"$tmp/caddy.sh"
+
+  jq empty "$tmp/claude-settings.json" "$tmp/claude-mcp.json" "$tmp/opencode.json" "$tmp/cli.json" "$tmp/srt-settings.json"
+  bash -n "$tmp/caddy.sh"
+  grep -q 'http://127.0.0.2:19876/github/mcp' "$tmp/opencode.json"
+  grep -q 'handle_path /github/\*' "$tmp/Caddyfile"
+  grep -q 'AGENTS_MCP_TOKEN_GITHUB' "$tmp/caddy.sh"
+  echo "PASS"
+}
+
+main() {
+  case "${1:-}" in
+  --self-test)
+    self_test
+    exit 0
+    ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  esac
+
+  local target="${1:-}"
+  local cfg="${2:-}"
+  if [[ -z "$target" || -z "$cfg" ]]; then
+    usage >&2
+    exit 1
+  fi
+
+  case "$target" in
+  claude-settings) emit_claude_settings "$cfg" ;;
+  claude-mcp) emit_claude_mcp "$cfg" ;;
+  opencode-config) emit_opencode_config "$cfg" ;;
+  opencode-cli) emit_opencode_cli "$cfg" ;;
+  opencode-srt) emit_opencode_srt "$cfg" ;;
+  opencode-caddyfile) emit_opencode_caddyfile "$cfg" ;;
+  opencode-caddy-sh) emit_opencode_caddy_sh "$cfg" ;;
+  *)
+    usage >&2
+    exit 1
+    ;;
+  esac
+}
+
+main "$@"
