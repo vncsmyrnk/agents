@@ -29,23 +29,21 @@ SKILLS = skills/add-agents-requirement/SKILL.md \
 CLEANFILES =
 EXTRA_DIST = \
 	bin/agents \
+	build/merge-json \
 	.claude/settings.json \
-	.claude/settings.private.json \
 	.claude/default.mcp.json \
-	.claude/default.mcp.private.json \
 	.opencode/opencode.json \
-	.opencode/opencode.private.json \
 	.opencode/cli.json \
-	.opencode/cli.private.json \
 	.opencode/srt-settings.json \
-	.opencode/srt-settings.private.json \
 	AGENTS.md
 
 dist_claude_DATA = \
+	.claude/settings.unattended.json
+
+nodist_claude_DATA = \
 	$(claudebuilddir)/CLAUDE.md \
 	$(claudebuilddir)/settings.json \
-	$(claudebuilddir)/default.mcp.json \
-	.claude/settings.unattended.json
+	$(claudebuilddir)/default.mcp.json
 
 dist_claudehooks_SCRIPTS = \
 	.claude/hooks/mcp-ask-unlisted.sh \
@@ -61,98 +59,96 @@ agents: bin/agents
 		< $< > $@
 	chmod u+x $@
 
-dist_bin_SCRIPTS = \
+nodist_bin_SCRIPTS = \
 	agents
 
 CLEANFILES += agents
 
+.PHONY: FORCE
+FORCE:
+
 $(claudebuilddir)/CLAUDE.md: AGENTS.md | $(claudebuilddir)
-	cp $< $@
+	rm -f $@ && cp $< $@ && chmod u+w $@
 
 CLEANFILES += $(claudebuilddir)/CLAUDE.md
 
-$(claudebuilddir)/settings.json: .claude/settings.json .claude/settings.private.json | $(claudebuilddir)
-	@if [ ! -f .claude/settings.private.json ]; then \
-		cp $< $@; \
-		exit 0; \
+$(claudebuilddir)/settings.json: .claude/settings.json FORCE | $(claudebuilddir)
+	@rm -f $@
+	@if [ -f "$(srcdir)/.claude/settings.private.json" ]; then \
+		"$(srcdir)/build/merge-json" $< "$(srcdir)/.claude/settings.private.json" > $@; \
+	else \
+		cp $< $@ && chmod u+w $@; \
 	fi
-	./build/merge-json $^ > $@
 
 CLEANFILES += $(claudebuilddir)/settings.json
 
-.claude/settings.private.json:
-	echo "{}" > $@
-
-$(claudebuilddir)/default.mcp.json: .claude/default.mcp.json .claude/default.mcp.private.json | $(claudebuilddir)
-	@if [ ! -f .claude/default.mcp.private.json ]; then \
-		cp $< $@; \
-		exit 0; \
+$(claudebuilddir)/default.mcp.json: .claude/default.mcp.json FORCE | $(claudebuilddir)
+	@rm -f $@
+	@if [ -f "$(srcdir)/.claude/default.mcp.private.json" ]; then \
+		"$(srcdir)/build/merge-json" $< "$(srcdir)/.claude/default.mcp.private.json" > $@; \
+	else \
+		cp $< $@ && chmod u+w $@; \
 	fi
-	./build/merge-json $^ > $@
 
 CLEANFILES += $(claudebuilddir)/default.mcp.json
-
-.claude/default.mcp.private.json:
-	echo "{}" > $@
 
 nobase_dist_claudeskills_DATA = $(SKILLS)
 
 dist_copilot_DATA = \
-	$(copilotbuilddir)/copilot-instructions.md \
 	.copilot/settings.json
 
+nodist_copilot_DATA = \
+	$(copilotbuilddir)/copilot-instructions.md
+
 $(copilotbuilddir)/copilot-instructions.md: AGENTS.md | $(copilotbuilddir)
-	cp $< $@
+	rm -f $@ && cp $< $@ && chmod u+w $@
 
 CLEANFILES += $(copilotbuilddir)/copilot-instructions.md
 
 nobase_dist_copilotskills_DATA = $(SKILLS)
 
-dist_opencode_DATA = \
+nodist_opencode_DATA = \
 	$(opencodebuilddir)/AGENTS.md \
 	$(opencodebuilddir)/opencode.json \
 	$(opencodebuilddir)/cli.json \
 	$(opencodebuilddir)/srt-settings.json
 
 $(opencodebuilddir)/AGENTS.md: AGENTS.md | $(opencodebuilddir)
-	cp $< $@
+	rm -f $@ && cp $< $@ && chmod u+w $@
 
 CLEANFILES += $(opencodebuilddir)/AGENTS.md
 
-$(opencodebuilddir)/opencode.json: .opencode/opencode.json .opencode/opencode.private.json | $(opencodebuilddir)
-	@if [ ! -f .opencode/opencode.private.json ]; then \
-		cp $< $@; \
-		exit 0; \
+$(opencodebuilddir)/opencode.json: .opencode/opencode.json FORCE | $(opencodebuilddir)
+	@rm -f $@
+	@if [ -f "$(srcdir)/.opencode/opencode.private.json" ]; then \
+		"$(srcdir)/build/merge-json" $< "$(srcdir)/.opencode/opencode.private.json" > $@; \
+	else \
+		cp $< $@ && chmod u+w $@; \
 	fi
-	./build/merge-json $^ > $@
 
 CLEANFILES += $(opencodebuilddir)/opencode.json
 
-.opencode/opencode.private.json:
-	echo "{}" > $@
-
-$(opencodebuilddir)/cli.json: .opencode/cli.json .opencode/cli.private.json | $(opencodebuilddir)
-	@if [ ! -f .opencode/cli.private.json ]; then \
-		cp $< $@; \
-		exit 0; \
+$(opencodebuilddir)/cli.json: .opencode/cli.json FORCE | $(opencodebuilddir)
+	@rm -f $@
+	@if [ -f "$(srcdir)/.opencode/cli.private.json" ]; then \
+		"$(srcdir)/build/merge-json" $< "$(srcdir)/.opencode/cli.private.json" > $@; \
+	else \
+		cp $< $@ && chmod u+w $@; \
 	fi
-	./build/merge-json $^ > $@
 
 CLEANFILES += $(opencodebuilddir)/cli.json
 
-.opencode/cli.private.json:
-	echo "{}" > $@
-
-$(opencodebuilddir)/srt-settings.json: .opencode/srt-settings.json .opencode/srt-settings.private.json | $(opencodebuilddir)
-	@if [ ! -f .opencode/srt-settings.private.json ]; then \
-		cp $< $@; \
-		exit 0; \
+$(opencodebuilddir)/srt-settings.json: .opencode/srt-settings.json FORCE | $(opencodebuilddir)
+	@rm -f $@
+	@if [ -f "$(srcdir)/.opencode/srt-settings.private.json" ]; then \
+		"$(srcdir)/build/merge-json" $< "$(srcdir)/.opencode/srt-settings.private.json" > $@; \
+	else \
+		cp $< $@ && chmod u+w $@; \
 	fi
-	./build/merge-json $^ > $@
 
 CLEANFILES += $(opencodebuilddir)/srt-settings.json
 
-.opencode/srt-settings.private.json:
-	echo "{}" > $@
-
 nobase_dist_opencodeskills_DATA = $(SKILLS)
+
+clean-local:
+	rm -rf $(claudebuilddir) $(copilotbuilddir) $(opencodebuilddir)
