@@ -107,6 +107,9 @@ CLEANFILES += $(copilotbuilddir)/copilot-instructions.md
 
 nobase_dist_copilotskills_DATA = $(SKILLS)
 
+dist_opencode_DATA = \
+	.opencode/Caddyfile
+
 nodist_opencode_DATA = \
 	$(opencodebuilddir)/AGENTS.md \
 	$(opencodebuilddir)/opencode.json \

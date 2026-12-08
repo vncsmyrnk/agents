@@ -1,6 +1,7 @@
 {
   "network": {
     "allowedDomains": [
+      "127.0.0.2:19876",
       "opencode.ai",
       "*.opencode.ai",
       "models.dev",
@@ -56,12 +57,14 @@
       "/run/user/1000/gcr"
     ],
     "allowRead": [
+      ".",
       "/etc/ssl",
       "/etc/ca-certificates",
       "/etc/pki",
       "/etc/hosts",
       "/etc/resolv.conf",
       "/etc/nsswitch.conf",
+      "/usr/share/sounds",
       "~/.local/share/agent-memory",
       "/tmp/utilities-cryptsetup.*/.local/share/agent-memory",
       "~/.config/opencode",
@@ -71,13 +74,13 @@
     ],
     "denyWrite": [
       "/tmp/utilities-cryptsetup*",
-      "~/dotfiles/agents",
       "~/workspace/**/.git/hooks",
       "~/workspace/**/.git/config",
       "~/workspace/**/.envrc",
       "~/workspace/**/.vscode"
     ],
     "allowWrite": [
+      ".",
       "/tmp",
       "~/.local/share/agent-memory",
       "~/workspace",

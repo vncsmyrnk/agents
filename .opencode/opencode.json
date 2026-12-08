@@ -61,7 +61,8 @@
       },
       "github": {
         "type": "remote",
-        "url": "https://api.githubcopilot.com/mcp"
+        "url": "http://127.0.0.2:19876/mcp",
+        "oauth": false
       },
       "gcloud-observability": {
         "type": "local",

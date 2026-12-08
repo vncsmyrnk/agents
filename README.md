@@ -18,7 +18,7 @@ This copies `AGENTS.md` into the locations each agent reads on startup:
 | --- | --- |
 | Claude Code | `~/.claude/CLAUDE.md`, `~/.claude/settings.json`, `~/.claude/settings.unattended.json` |
 | GitHub Copilot | `~/.copilot/copilot-instructions.md`, `~/.copilot/settings.json` |
-| OpenCode | `~/.config/opencode/AGENTS.md`, `~/.config/opencode/opencode.json`, `~/.config/opencode/cli.json`, `~/.config/opencode/srt-settings.json` |
+| OpenCode | `~/.config/opencode/AGENTS.md`, `~/.config/opencode/opencode.json`, `~/.config/opencode/cli.json`, `~/.config/opencode/srt-settings.json`, `~/.config/opencode/Caddyfile` |
 
 ### Private settings
 
@@ -43,7 +43,7 @@ Example (`.claude/settings.private.json`):
 Notes on OpenCode parity with Claude Code:
 
 - `srt` provides the OS-level filesystem/network sandbox (`--standalone` ensures the server and tools run inside `srt` rather than the host background service).
-- Remote MCP servers (`github`, `context7`) use OpenCode's native OAuth (`/mcps` or `opencode mcp auth`), or API-key headers via `.opencode/opencode.private.json`.
+- Remote MCP servers: `github` connects through a host-side Caddy v2 reverse proxy launched by `agents opencode` (injecting `gh auth token` outside `srt`); `context7` uses OpenCode's native OAuth (`/mcps` or `opencode mcp auth`) or API-key headers via `.opencode/opencode.private.json`.
 - Claude-specific features without 1:1 OpenCode equivalents — bash `statusLine`, Claude marketplace plugins, and the unattended `SessionStart` shell hook — are intentionally omitted.
 
 ## Skills

@@ -28,5 +28,11 @@ AS_IF([test -z "$JQ"], [AC_MSG_ERROR([jq is required to build and run hooks])])
 AC_PATH_PROG([SRT], [srt])
 AS_IF([test -z "$SRT"], [AC_MSG_WARN([srt not found; 'agents opencode' requires srt at runtime])])
 
+AC_PATH_PROG([CADDY], [caddy])
+AS_IF([test -z "$CADDY"],
+    [AC_MSG_WARN([caddy v2 not found; 'agents opencode' GitHub MCP proxy requires caddy v2 at runtime])],
+    [AS_IF([! "$CADDY" version >/dev/null 2>&1],
+        [AC_MSG_WARN([installed caddy is not v2; 'agents opencode' GitHub MCP proxy requires caddy v2 at runtime])])])
+
 AC_CONFIG_FILES([Makefile])
 AC_OUTPUT
