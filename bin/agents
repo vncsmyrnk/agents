@@ -4,7 +4,9 @@ set -euo pipefail
 usage() {
   echo "a simple agentic coding setup."
   echo
-  echo "Commands:"
+  echo "usage: $0 [options]... [command]"
+  echo
+  echo "commands:"
   echo "  claude"
   echo "  opencode"
 }
