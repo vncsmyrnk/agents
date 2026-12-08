@@ -8,8 +8,8 @@ Instead of maintaining one instruction file per tool, this repo keeps one source
 
 ```bash
 autoreconf -fi
-./configure
-make install
+./configure --prefix="$HOME/.local"
+make && make install
 ```
 
 This copies `AGENTS.md` into the locations each agent reads on startup:
