@@ -20,6 +20,7 @@
       "mcp__gcloud-observability",
       "mcp__gopls",
       "mcp__claude-artifacts__db_get",
+      "mcp__claude-artifacts__get_artifact",
       "Edit(~/.local/share/agent-memory/**)",
       "Edit(//tmp/utilities-cryptsetup.*/.local/share/agent-memory/**)"
     ],
