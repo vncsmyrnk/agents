@@ -2,6 +2,11 @@
   "permissions": {
     "defaultMode": "auto"
   },
+  "sandbox": {
+    "network": {
+      "strictAllowlist": true
+    }
+  },
   "hooks": {
     "SessionStart": [
       {

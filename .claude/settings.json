@@ -94,7 +94,7 @@
     "allowUnsandboxedCommands": false,
     "autoAllowBashIfSandboxed": true,
     "network": {
-      "strictAllowlist": true,
+      "strictAllowlist": false,
       "allowedDomains": [
         "*.anthropic.com",
         "*.claude.com",
