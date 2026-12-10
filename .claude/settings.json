@@ -1,7 +1,7 @@
 {
   "permissions": {
     "defaultMode": "acceptEdits",
-    "blockReadsOutsideWorkingDirectories": true,
+    "blockReadsOutsideWorkingDirectories": false,
     "blockWritesOutsideWorkingDirectories": true,
     "additionalDirectories": [
       "~/.local/share/agent-memory",
