@@ -12,7 +12,13 @@ usage() {
 }
 
 cmd_claude() {
-  local argv=(--mcp-config "@CLAUDEDIR@/default.mcp.json")
+  local argv=(--mcp-config "@CLAUDEDIR@/default.mcp.json" --add-dir "/tmp/claude-$(command id -u)")
+  # TODO: remove specific agent memory glob
+  if test -d /tmp/utilities-cryptsetup.*/.local/share/agent-memory; then
+    for d in /tmp/utilities-cryptsetup.*/.local/share/agent-memory; do
+      [[ -d "$d" ]] && argv+=(--add-dir "$d")
+    done
+  fi
   case "${1:-}" in
   --agents-unattended)
     shift

@@ -1,18 +1,33 @@
 {
   "permissions": {
     "defaultMode": "acceptEdits",
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true,
     "additionalDirectories": [
       "~/.local/share/agent-memory",
       "~/workspace",
-      "/tmp/utilities-cryptsetup.*/.local/share/agent-memory"
+      "/tmp/claude"
     ],
-    "denyRead": [
-      "Read(**/.env)",
-      "Read(**/.env.*)",
-      "Read(**/*.pem)",
-      "Read(**/*.key)",
-      "Edit(~/workspace/**/.git/**)",
-      "Edit(~/workspace/**/.envrc)"
+    "deny": [
+      "Read(//**/.edgerc)",
+      "Read(//**/.env)",
+      "Read(//**/.env.*)",
+      "Read(//**/*.key)",
+      "Read(~/**/*.pem)",
+      "Read(//tmp/**/*.pem)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.claude/sessions/**)",
+      "Read(//tmp/utilities-cryptsetup*/.claude/.credentials.json)",
+      "Read(//tmp/utilities-cryptsetup*/.claude/sessions/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.config/**)",
+      "Read(~/.gnupg/**)",
+      "Bash(rm -rf*)",
+      "Bash(git push --force*)",
+      "Bash(git reset --hard*)",
+      "Edit(//**/.git/**)",
+      "Edit(//**/.envrc)",
+      "Edit(//**/.vscode/**)"
     ],
     "allow": [
       "mcp__github",
@@ -20,7 +35,8 @@
       "mcp__gcloud-observability",
       "mcp__gopls",
       "mcp__claude-artifacts__db_get",
-      "mcp__claude-artifacts__get_artifact",
+      "mcp__claude-artifacts__guide",
+      "mcp__plugin_context7_context7__query-docs",
       "Edit(~/.local/share/agent-memory/**)",
       "Edit(//tmp/utilities-cryptsetup.*/.local/share/agent-memory/**)"
     ],
@@ -45,10 +61,11 @@
       "mcp__github__sub_issue_write",
       "mcp__github__update_issue_comment",
       "mcp__github__update_pull_request",
-      "mcp__github__update_pull_request_branch"
+      "mcp__github__update_pull_request_branch",
+      "Bash(git push*)",
+      "Bash(gh pr create*)"
     ]
   },
-  "model": "opus[1m]",
   "enabledPlugins": {
     "superpowers@superpowers-marketplace": true,
     "context7@context7-marketplace": true,
@@ -70,13 +87,14 @@
       }
     }
   },
-  "idleCompaction": false,
   "autoCompactEnabled": false,
   "sandbox": {
     "enabled": true,
+    "failIfUnavailable": true,
     "allowUnsandboxedCommands": false,
     "autoAllowBashIfSandboxed": true,
     "network": {
+      "strictAllowlist": true,
       "allowedDomains": [
         "*.anthropic.com",
         "*.claude.com",
@@ -114,11 +132,18 @@
         "/tmp/utilities-cryptsetup*",
         "/home",
         "/etc",
-        "**/.edgerc",
-        "**/.env",
-        "**/.env.*",
-        "**/*.pem",
-        "**/*.key",
+        "/home/**/.edgerc",
+        "/home/**/.env",
+        "/home/**/.env.*",
+        "/home/**/*.pem",
+        "/home/**/*.key",
+        "/tmp/**/.edgerc",
+        "/tmp/**/.env",
+        "/tmp/**/.env.*",
+        "/tmp/**/*.pem",
+        "/tmp/**/*.key",
+        "~/.claude/.credentials.json",
+        "~/.claude/sessions",
         "/tmp/utilities-cryptsetup.*/.claude/.credentials.json",
         "/tmp/utilities-cryptsetup.*/.claude/sessions",
         "/tmp/claude-srt-unattended*",
@@ -141,18 +166,12 @@
         "/tmp/utilities-cryptsetup.*/.claude"
       ],
       "denyWrite": [
-        "/tmp/utilities-cryptsetup*",
-        "~/dotfiles/agents",
-        "~/workspace/**/.git/hooks",
-        "~/workspace/**/.git/config",
-        "~/workspace/**/.envrc",
-        "~/workspace/**/.vscode"
+        "/home/vncsmyrnk/workspace/**/.git/hooks",
+        "/home/vncsmyrnk/workspace/**/.git/config"
       ],
       "allowWrite": [
-        "/tmp",
         "~/.claude",
         "~/.local/share/agent-memory",
-        "~/workspace",
         "/tmp/utilities-cryptsetup.*/.local/share/agent-memory",
         "/tmp/utilities-cryptsetup.*/.claude"
       ]
@@ -190,7 +209,6 @@
       }
     ]
   },
-  "effortLevel": "medium",
   "statusLine": {
     "type": "command",
     "command": "bash ~/.claude/statusline-command.sh"
