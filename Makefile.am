@@ -23,6 +23,7 @@ $(opencodebuilddir):
 SKILLS = skills/add-agents-requirement/SKILL.md \
 	skills/brainstorm/SKILL.md \
 	skills/discussion/SKILL.md \
+	skills/monitor/SKILL.md \
 	skills/pre-change-gate/SKILL.md \
 	skills/session-journal/SKILL.md
 

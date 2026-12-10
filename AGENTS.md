@@ -96,8 +96,9 @@ When rules conflict, resolve in this fixed order (highest first):
 
 ## Session journals
 
-- **Trigger:** you store local journals, memories, or reusable scripts.
-  **Action:** you MUST use `~/.local/share/agent-memory/journals/`,
+- **Trigger:** you store local journals, monitors, memories, or reusable
+  scripts. **Action:** you MUST use `~/.local/share/agent-memory/journals/`,
+  `~/.local/share/agent-memory/monitors/`,
   `~/.local/share/agent-memory/memory/`, or
   `~/.local/share/agent-memory/scripts/`, respectively, outside all projects.
   You MUST NOT use vendor-specific roots such as `~/.claude` for this
@@ -112,12 +113,21 @@ When rules conflict, resolve in this fixed order (highest first):
   you MUST consult and maintain a persistent, local, non-project index using
   **session-journal**, so later sessions can find journals and canonical project
   information.
+- **Trigger:** a session begins, or a topic is evaluated for ongoing monitoring
+  (including an explicit decision *not* to monitor). **Action:** you MUST use
+  the **monitor** skill to check `~/.local/share/agent-memory/monitors/index.md`
+  for due items and maintain the topic's status (`active`, `paused`,
+  `concluded`, or `not-monitored`). You SHOULD keep monitoring-specific scripts,
+  probes, and snapshots in the monitor's companion directory
+  (`~/.local/share/agent-memory/monitors/<monitor-stem>/`), promoting scripts to
+  `~/.local/share/agent-memory/scripts/` only when generalized for cross-topic
+  reuse.
 - **Trigger:** the journal is updated. **Action:** you MUST record each shell or
   tool interaction, its material output or outcome, decisions and rationale, and
   templates for recurring operations. You MUST omit secrets and sensitive data,
   summarize noisy output, and mark omissions or truncation. Required local
-  journal, companion-artifact, and index writes do not themselves invoke the
-  pre-change gate.
+  journal, companion-artifact, monitor, and index writes do not themselves
+  invoke the pre-change gate.
 - **Trigger:** you fetch data from external sources or MCP servers, or receive
   pasted data from the user. **Action:** you MUST persist the sanitized payload
   in the session journal's companion directory

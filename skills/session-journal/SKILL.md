@@ -23,6 +23,8 @@ knowledge-base layout below; do not select vendor-specific roots such as
 | --- | --- |
 | Session journals | `~/.local/share/agent-memory/journals/` |
 | Fetched, MCP, and pasted artifacts | `~/.local/share/agent-memory/journals/<journal-stem>/` |
+| Ongoing monitors and `not-monitored` index | `~/.local/share/agent-memory/monitors/` (see **monitor** skill) |
+| Monitor-specific scripts, probes, and snapshots | `~/.local/share/agent-memory/monitors/<monitor-stem>/` |
 | Curated local memories | `~/.local/share/agent-memory/memory/` |
 | Reusable scripts | `~/.local/share/agent-memory/scripts/` |
 

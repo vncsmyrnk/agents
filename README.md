@@ -66,6 +66,9 @@ Reusable [Agent Skills](https://code.claude.com/docs/en/skills) live under [`ski
   assumptions, a working hypothesis, and clear goals before drafting.
 - `discussion` — pressure-tests a clear goal and partial approach as a loyal
   opposition, to avoid already-solved problems and proven-bad paths.
+- `monitor` — tracks topics monitored over time (and topics explicitly confirmed
+  `not-monitored`) under `~/.local/share/agent-memory/monitors/`, keeping
+  topic-specific probes and scripts in `monitors/<name>/`.
 - `pre-change-gate` — the gate every non-trivial change passes before editing: explore,
   clarify, cover impact, define validation, plan, and get approval.
 - `session-journal` — uses sanitized local memory as the first documentation
@@ -82,6 +85,8 @@ All agents use `~/.local/share/agent-memory/`, outside project storage:
 | --- | --- |
 | Session journals | `journals/` |
 | Fetched, MCP, and pasted artifacts | `journals/<journal-stem>/` |
+| Ongoing monitors and `not-monitored` index | `monitors/` (`monitors/index.md`) |
+| Monitor-specific scripts, probes, and snapshots | `monitors/<monitor-stem>/` |
 | Curated local memories | `memory/` |
 | Reusable scripts | `scripts/` |
 | Shared retrieval index | `index.md` |
