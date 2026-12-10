@@ -5,6 +5,7 @@
     "blockWritesOutsideWorkingDirectories": true,
     "additionalDirectories": [
       "~/.local/share/agent-memory",
+      "~/.claude",
       "~/workspace",
       "/tmp/claude"
     ],
@@ -163,7 +164,8 @@
         "/etc/nsswitch.conf",
         "~/.local/share/agent-memory",
         "/tmp/utilities-cryptsetup.*/.local/share/agent-memory",
-        "/tmp/utilities-cryptsetup.*/.claude"
+        "/tmp/utilities-cryptsetup.*/.claude",
+        "~/.claude"
       ],
       "denyWrite": [
         "/home/vncsmyrnk/workspace/**/.git/hooks",
