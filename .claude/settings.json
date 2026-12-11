@@ -72,6 +72,7 @@
       "mcp__github__update_issue_comment",
       "mcp__github__update_pull_request",
       "mcp__github__update_pull_request_branch",
+      "mcp__claude_ai_Google_Slides__update_presentation",
       "Bash(git push*)",
       "Bash(gh pr create*)"
     ]
