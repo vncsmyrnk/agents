@@ -2,19 +2,12 @@ claudedir = @claudedir@
 claudeskillsdir = $(claudedir)
 claudehooksdir = $(claudedir)/hooks
 
-copilotdir = @copilotdir@
-copilotskillsdir = $(copilotdir)
-
 opencodedir = @opencodedir@
 opencodeskillsdir = $(opencodedir)
 
 claudebuilddir =  .claude-out
 $(claudebuilddir):
 	$(AM_V_at)mkdir $(claudebuilddir)
-
-copilotbuilddir =  .copilot-out
-$(copilotbuilddir):
-	$(AM_V_at)mkdir $(copilotbuilddir)
 
 opencodebuilddir =  .opencode-out
 $(opencodebuilddir):
@@ -95,19 +88,6 @@ CLEANFILES += $(claudebuilddir)/default.mcp.json
 
 nobase_dist_claudeskills_DATA = $(SKILLS)
 
-dist_copilot_DATA = \
-	.copilot/settings.json
-
-nodist_copilot_DATA = \
-	$(copilotbuilddir)/copilot-instructions.md
-
-$(copilotbuilddir)/copilot-instructions.md: AGENTS.md | $(copilotbuilddir)
-	$(AM_V_GEN)rm -f $@ && cp $< $@ && chmod u+w $@
-
-CLEANFILES += $(copilotbuilddir)/copilot-instructions.md
-
-nobase_dist_copilotskills_DATA = $(SKILLS)
-
 dist_opencode_DATA = \
 	.opencode/Caddyfile
 
@@ -155,7 +135,7 @@ CLEANFILES += $(opencodebuilddir)/srt-settings.json
 nobase_dist_opencodeskills_DATA = $(SKILLS)
 
 clean-local:
-	rm -rf $(claudebuilddir) $(copilotbuilddir) $(opencodebuilddir)
+	rm -rf $(claudebuilddir) $(opencodebuilddir)
 
 check-local:
 	jq -e '.' $(claudebuilddir)/settings.json $(claudebuilddir)/default.mcp.json >/dev/null

@@ -17,7 +17,6 @@ This copies `AGENTS.md` into the locations each agent reads on startup:
 | Tool | Location |
 | --- | --- |
 | Claude Code | `~/.claude/CLAUDE.md`, `~/.claude/settings.json`, `~/.claude/settings.unattended.json` |
-| GitHub Copilot | `~/.copilot/copilot-instructions.md`, `~/.copilot/settings.json` |
 | OpenCode | `~/.config/opencode/AGENTS.md`, `~/.config/opencode/opencode.json`, `~/.config/opencode/cli.json`, `~/.config/opencode/srt-settings.json`, `~/.config/opencode/Caddyfile` |
 
 ### Private settings
@@ -55,7 +54,6 @@ Reusable [Agent Skills](https://code.claude.com/docs/en/skills) live under [`ski
 | Tool | Location |
 | --- | --- |
 | Claude Code | `~/.claude/skills/<name>` |
-| GitHub Copilot | `~/.copilot/skills/<name>` |
 | OpenCode | `~/.config/opencode/skills/<name>` |
 
 ### Included skills
@@ -91,7 +89,7 @@ All agents use `~/.local/share/agent-memory/`, outside project storage:
 | Reusable scripts | `scripts/` |
 | Shared retrieval index | `index.md` |
 
-Vendor-specific directories such as `~/.claude` and `~/.copilot` remain tool
+Vendor-specific directories such as `~/.claude` and remain tool
 configuration and installation locations, not knowledge-base roots. Canonical
 project documentation stays in its project; temporary scripts stay in local,
 non-project session storage. Existing indexed legacy records remain readable;
