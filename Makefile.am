@@ -156,3 +156,7 @@ nobase_dist_opencodeskills_DATA = $(SKILLS)
 
 clean-local:
 	rm -rf $(claudebuilddir) $(copilotbuilddir) $(opencodebuilddir)
+
+check-local:
+	jq -e '.' $(claudebuilddir)/settings.json $(claudebuilddir)/default.mcp.json >/dev/null
+	jq -e '.' $(opencodebuilddir)/cli.json $(opencodebuilddir)/opencode.json $(opencodebuilddir)/srt-settings.json >/dev/null
