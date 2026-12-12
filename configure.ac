@@ -1,5 +1,6 @@
 AC_INIT([agents], [1.0])
 AM_INIT_AUTOMAKE([-Wall -Werror foreign])
+AM_SILENT_RULES([yes])
 
 AC_ARG_WITH([claude-dir],
     [AS_HELP_STRING([--with-claude-dir=DIR], [Path to claude])],
