@@ -36,10 +36,16 @@
       "mcp__gcloud-observability",
       "mcp__gopls",
       "mcp__claude-artifacts__db_get",
+      "mcp__claude-artifacts__get_artifact",
+      "mcp__claude-artifacts__read_artifact",
+      "mcp__claude-artifacts__list_files",
       "mcp__claude-artifacts__guide",
+      "mcp__claude-artifacts__db_list",
       "mcp__plugin_context7_context7__query-docs",
       "mcp__plugin_context7_context7__resolve-library-id",
+      "mcp__claude_ai_Claude_Docs__read",
       "mcp__claude_ai_Google_Drive__get_file_metadata",
+      "mcp__claude_ai_Google_Drive__download_file_content",
       "mcp__claude_ai_Google_Drive__read_file_content",
       "mcp__claude_ai_Google_Drive__search_files",
       "mcp__claude_ai_Google_Slides__authenticate",
@@ -135,7 +141,14 @@
         "*.mariadb.org",
         "galeracluster.com",
         "*.googleapis.com",
-        "*.figma.com"
+        "docs.google.com",
+        "developers.openai.com",
+        "*.figma.com",
+        "developers.inter.co",
+        "docs.pagar.me",
+        "api.pagar.me",
+        "api.stripe.com",
+        "developer.apple.com"
       ]
     },
     "filesystem": {
