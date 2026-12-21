@@ -148,7 +148,9 @@
         "docs.pagar.me",
         "api.pagar.me",
         "api.stripe.com",
-        "developer.apple.com"
+        "developer.apple.com",
+        "itunes.apple.com",
+        "models.opencode.ai"
       ]
     },
     "filesystem": {
