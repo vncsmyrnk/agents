@@ -204,6 +204,10 @@ def parse_index(path: Path, now: datetime) -> tuple[list[MonitorEntry], list[str
             row_errors.append(
                 f"status {status!r} must have '—' in Next check, got {next_check!r}"
             )
+        elif status == "active" and next_check_norm == "—":
+            row_errors.append(
+                "status 'active' requires a UTC ISO-8601 Next check, got '—'"
+            )
 
         if row_errors:
             err_msg = "; ".join(row_errors)
@@ -554,6 +558,17 @@ def run_self_test() -> int:
             key=MonitorEntry.sort_key,
         )
         assert bad_sorted[0].state == "INVALID", bad_sorted[0]
+
+        unscheduled_active_idx = Path(tmp) / "unscheduled-active.md"
+        unscheduled_active_idx.write_text(
+            sample_md.replace("| 2026-12-20 |", "| — |"),
+            encoding="utf-8",
+        )
+        ua_entries, ua_errors = parse_index(unscheduled_active_idx, now)
+        assert ua_errors, "expected validation error on active monitor with '—' Next check"
+        ua_due = [e for e in ua_entries if e.topic == "Due earlier"][0]
+        assert ua_due.state == "INVALID", ua_due
+        assert run_cli(["--validate", "--index", str(unscheduled_active_idx)]) == 2
 
     print("PASS")
     return 0

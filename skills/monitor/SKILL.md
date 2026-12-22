@@ -1,6 +1,6 @@
 ---
 name: monitor
-description: Use when a session begins, when planning or running delayed/multi-phase checks (post-deploy backstops, campaigns, cohorts), or when explicitly deciding not to monitor a topic over time.
+description: Use when a session begins, when planning, running, or rescheduling delayed/multi-phase checks (post-deploy backstops, campaigns, cohorts), or when explicitly deciding not to monitor a topic over time.
 ---
 
 # Ongoing monitoring
@@ -50,9 +50,10 @@ Status semantics:
 
 - `active` — open checkpoints remain; surface at session start for the matching
   project when due or approaching.
-- `paused` — blocked on an external event or user decision; set `Next check` to
-  the target date/time if timed (else `—`) and state the unblock condition in
-  `Trigger`.
+- `paused` — blocked on an external event or user decision; state the unblock
+  condition in `Trigger` and set `Next check` to the target date/time, or a
+  fallback review date when the external unblock can occur unnoticed (use `—`
+  only when unblock requires explicit user/in-session action).
 - `concluded` — stop condition met (`PASS` or escalated `FAIL`); set
   `Next check` to `—` and retain the row and final verdict for provenance.
 - `not-monitored` — explicitly evaluated and confirmed *not* to be monitored
@@ -76,9 +77,13 @@ Create a topic file for every `active` or `paused` monitor (optional for
    or companion scripts, distinguishing checks the agent can run directly from
    outside-sandbox user runs.
 5. **Stop condition** — what concludes the monitor or triggers escalation.
-6. **Check log** — append-only entries recording the exact snapshot timestamp,
-   sample counts, verdict (`PASS` / `FAIL` / `INCONCLUSIVE`), and links to
-   sanitized outputs in `monitors/<monitor-stem>/`.
+6. **Check log** — append-only entries recording either:
+   - a check run: exact snapshot timestamp, sample counts, verdict (`PASS` /
+     `FAIL` / `INCONCLUSIVE`), and links to sanitized outputs in
+     `monitors/<monitor-stem>/`; or
+   - a `RESCHEDULED` deferral: timestamp, missed/prior `Next check`, why the
+     check was deferred rather than run, and the new UTC `Next check` (never
+     counted as a verdict).
 
 ## Workflow
 
@@ -95,17 +100,41 @@ Create a topic file for every `active` or `paused` monitor (optional for
    - If the confirmed outcome is *not* to monitor, add or update a
      `not-monitored` row (`Next check`: `—`) in `monitors/index.md` with the
      rationale and linked journal.
+   - When a monitor supersedes or absorbs an existing row, close or link the
+     absorbed row in the same edit so it does not go stale.
 3. **Execute a check:** run probes read-only, persist sanitized outputs in
    `monitors/<monitor-stem>/`, record the snapshot timestamp before claiming
    zero events, evaluate against the backstop (`INCONCLUSIVE` when sample count
    or aging threshold is unmet), append to the check log, update
    `monitors/index.md` (`Next check`, `Trigger`, or `Status: concluded`), and
    verify with `agents monitor --validate`.
-4. **Promote durable learnings:** if a check uncovers a lasting project fact or
+4. **Triage or reschedule due items:** never finish handling a monitor leaving
+   an `active` or timed `paused` row with a past `Next check`. First check
+   whether another monitor, journal, or issue already satisfied the checkpoint;
+   then pick one disposition:
+   - **Run now** (step 3) if a hard deadline, money, user access, or
+     irreversible window is at risk before the next realistic check.
+   - **Conclude** (`Status: concluded`, `Next check: —`) when existing evidence
+     already meets the stop condition, linking that evidence.
+   - **Pause** (`Status: paused`) when blocked on an external event or decision,
+     setting a fallback review date in `Next check` whenever the unblock event
+     can happen unnoticed.
+   - **Reschedule** when deferring is safe: set `Next check` to strict UTC
+     ISO-8601 (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MMZ`) at the earliest date that
+     still leaves time to act before any need-by/stop deadline, refresh
+     `Trigger` if the schedule changed, and append a `RESCHEDULED` entry to
+     `monitors/<monitor-stem>.md`'s check log recording the missed `Next check`
+     and reason. Rescheduling is not a verdict — do not record `PASS` or relax
+     sample/aging thresholds. Before rescheduling a checkpoint a second
+     consecutive time without new evidence or state change, ask the user whether
+     to run it now, re-scope its cadence, pause it, or mark it
+     `not-monitored` / `concluded`.
+   Verify edits with `agents monitor --validate`.
+5. **Promote durable learnings:** if a check uncovers a lasting project fact or
    reusable cross-topic tool, promote it to its canonical home (`memory/`,
    `scripts/`, or project docs) and record session activity via
    **session-journal**.
-5. **Write safely:** apply the sanitization and file-tool rules from
+6. **Write safely:** apply the sanitization and file-tool rules from
    **session-journal** (redact secrets/tokens, write via `Write`/`Edit` with
    absolute paths rather than shell heredocs). Local `monitors/` writes share
    the `AGENTS.md` journal-write gate exception; outward actions (posting
@@ -128,6 +157,8 @@ Create a topic file for every `active` or `paused` monitor (optional for
 | "I noted the follow-up in `memory/`." | `memory/` holds durable facts, not mutable checklists; track checkpoints in `monitors/`. |
 | "We decided not to monitor, so nothing to write." | Record `Status: not-monitored` with rationale so future sessions know it was settled. |
 | "Zero failures so far — mark it `concluded`." | Respect sample-size and aging thresholds; mark `INCONCLUSIVE` and keep `active` until met. |
+| "I updated `Trigger` prose; I'll bump `Next check` next time." | `agents monitor` sorts and filters by `Next check`; never leave a handled open row with a past `Next check`. |
+| "Still not urgent — push `Next check` out again." | Log a `RESCHEDULED` entry with rationale; before a second consecutive reschedule without new facts, ask the user to run, re-scope, pause, or drop it. |
 | "Put the one-off check script in `scripts/`." | Keep topic-specific probes in `monitors/<monitor-stem>/`; promote to `scripts/` only when generalized. |
 
 ## Red flags
@@ -135,6 +166,10 @@ Create a topic file for every `active` or `paused` monitor (optional for
 - Time-bounded checks ("check next week", "after campaign ends") left only in
   prose or `memory/`.
 - No `not-monitored` entry after explicitly concluding monitoring is unneeded.
+- Open rows left with a past `Next check` after being checked, absorbed by
+  another monitor, or deferred only in prose.
+- Silent date-bumping in `monitors/index.md` without recording the missed
+  checkpoint in `monitors/<monitor-stem>.md`.
 - `PASS` declared on stale snapshots, missing timestamps, or vacuous zero-sample
   windows.
 - Circular baselines (comparing live output against current HEAD instead of an
