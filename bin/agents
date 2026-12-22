@@ -2,14 +2,14 @@
 set -euo pipefail
 
 usage() {
-  echo "a simple agentic coding setup."
+  echo "a simple opionated agentic coding setup."
   echo
   echo "usage: $0 [options]... [command]"
   echo
   echo "commands:"
-  echo "  claude"
-  echo "  monitor"
-  echo "  opencode"
+  echo "  claude    a wrapper for Claude Code"
+  echo "  opencode  a wrapper for OpenCode"
+  echo "  monitor   list pending monitor tasks"
 }
 
 cmd_claude() {
@@ -78,6 +78,10 @@ monitor)
 opencode)
   shift
   cmd_opencode "$@"
+  ;;
+-h | --help)
+  usage
+  exit 0
   ;;
 *)
   usage >&2
