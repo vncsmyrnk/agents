@@ -34,9 +34,10 @@ Example (`.claude/settings.private.json`):
 
 ### Launcher (`agents`)
 
-`make install` installs the `agents` wrapper:
+`make install` installs the `agents` wrapper and `agents-monitor` CLI:
 
 - `agents claude [--agents-unattended] [args...]` — passes `--mcp-config ~/.claude/default.mcp.json` (and `--settings ~/.claude/settings.unattended.json` when unattended).
+- `agents monitor [--due] [--status STATUS] [--project PATH] [--all] [--json|--tsv] [--validate]` — delegates to `agents-monitor` to list and validate entries in `~/.local/share/agent-memory/monitors/index.md`, sorted by due state, UTC `Next check` timestamp, and status (allowlisted read-only inside both sandboxes).
 - `agents opencode [--agents-unattended] [args...]` — wraps `opencode --standalone` in `srt` using `~/.config/opencode/srt-settings.json` (and sets `AGENTS_UNATTENDED=1` + `--auto` when unattended).
 
 Notes on OpenCode parity with Claude Code:

@@ -1,0 +1,563 @@
+#!/usr/bin/env python3
+"""List and validate ongoing agent monitors from monitors/index.md."""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+
+VALID_STATUSES = ("active", "paused", "concluded", "not-monitored")
+OPEN_STATUSES = ("active", "paused")
+CLOSED_STATUSES = ("concluded", "not-monitored")
+
+STATUS_RANK = {
+    "active": 1,
+    "paused": 2,
+    "concluded": 3,
+    "not-monitored": 4,
+}
+
+STATE_RANK = {
+    "INVALID": 0,
+    "DUE": 1,
+    "UPCOMING": 2,
+    "UNSCHEDULED": 3,
+    "CLOSED": 4,
+}
+
+ESCAPED_PIPE_SENTINEL = "\x1c"
+ISO_DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+ISO_DT_RE = re.compile(
+    r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?Z$"
+)
+NONE_VALUES = {"", "-", "—", "--"}
+
+MAX_DT = datetime(9999, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+
+
+@dataclass(frozen=True)
+class MonitorEntry:
+    line: int
+    project: str
+    topic: str
+    status: str
+    next_check: str
+    trigger: str
+    artifact: str
+    summary: str
+    state: str
+    next_check_dt: datetime | None
+    error: str | None = None
+
+    @property
+    def due(self) -> bool:
+        return self.state == "DUE"
+
+    def sort_key(self) -> tuple[int, datetime, int, int]:
+        return (
+            STATE_RANK.get(self.state, 99),
+            self.next_check_dt if self.next_check_dt is not None else MAX_DT,
+            STATUS_RANK.get(self.status, 99),
+            self.line,
+        )
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "line": self.line,
+            "project": self.project,
+            "topic": self.topic,
+            "status": self.status,
+            "state": self.state,
+            "due": self.due,
+            "next_check": None if self.next_check in NONE_VALUES else self.next_check,
+            "trigger": None if self.trigger in NONE_VALUES else self.trigger,
+            "artifact": self.artifact,
+            "summary": self.summary,
+            **({"error": self.error} if self.error else {}),
+        }
+
+
+def default_index_path() -> Path:
+    override = os.environ.get("AGENTS_MONITORS_INDEX")
+    if override:
+        return Path(override).expanduser()
+    return Path.home() / ".local/share/agent-memory/monitors/index.md"
+
+
+def parse_iso_utc(raw: str, *, end_of_day_for_date: bool = False) -> datetime:
+    value = raw.strip()
+    m_date = ISO_DATE_RE.match(value)
+    if m_date:
+        year, month, day = (int(g) for g in m_date.groups())
+        if end_of_day_for_date:
+            return datetime(year, month, day, 23, 59, 59, tzinfo=timezone.utc)
+        return datetime(year, month, day, 0, 0, 0, tzinfo=timezone.utc)
+
+    m_dt = ISO_DT_RE.match(value)
+    if m_dt:
+        year, month, day, hour, minute = (int(g) for g in m_dt.groups()[:5])
+        second = int(m_dt.group(6) or "0")
+        return datetime(year, month, day, hour, minute, second, tzinfo=timezone.utc)
+
+    raise ValueError(
+        f"invalid UTC ISO-8601 value {raw!r} (expected YYYY-MM-DD or YYYY-MM-DDTHH:MMZ)"
+    )
+
+
+def split_markdown_row(raw_line: str) -> list[str] | None:
+    stripped = raw_line.strip()
+    if not stripped.startswith("|") or not stripped.endswith("|"):
+        return None
+    protected = stripped.replace(r"\|", ESCAPED_PIPE_SENTINEL)
+    parts = protected.split("|")[1:-1]
+    return [p.replace(ESCAPED_PIPE_SENTINEL, "|").strip() for p in parts]
+
+
+def is_separator_row(cells: list[str]) -> bool:
+    return bool(cells) and all(
+        bool(c) and all(ch in "-: " for ch in c) and "-" in c for c in cells
+    )
+
+
+def parse_index(path: Path, now: datetime) -> tuple[list[MonitorEntry], list[str]]:
+    if not path.exists():
+        return [], []
+
+    text = path.read_text(encoding="utf-8")
+    header: list[str] | None = None
+    entries: list[MonitorEntry] = []
+    schema_errors: list[str] = []
+
+    for lineno, raw_line in enumerate(text.splitlines(), start=1):
+        cells = split_markdown_row(raw_line)
+        if cells is None:
+            continue
+        if is_separator_row(cells):
+            continue
+        if header is None:
+            header = [c.lower() for c in cells]
+            expected = [
+                "project",
+                "topic",
+                "status",
+                "next check",
+                "trigger",
+                "monitor & artifacts",
+                "summary / rationale",
+            ]
+            if header != expected:
+                schema_errors.append(
+                    f"{path}:{lineno}: expected columns {expected!r}, got {header!r}"
+                )
+            continue
+
+        if len(cells) != 7:
+            schema_errors.append(
+                f"{path}:{lineno}: expected 7 columns, got {len(cells)}"
+            )
+            padded = (cells + [""] * 7)[:7]
+            project, topic, status, next_check, trigger, artifact, summary = padded
+            entries.append(
+                MonitorEntry(
+                    line=lineno,
+                    project=project,
+                    topic=topic,
+                    status=status.lower(),
+                    next_check=next_check,
+                    trigger=trigger,
+                    artifact=artifact,
+                    summary=summary,
+                    state="INVALID",
+                    next_check_dt=None,
+                    error=f"expected 7 columns, got {len(cells)}",
+                )
+            )
+            continue
+
+        project, topic, raw_status, next_check, trigger, artifact, summary = cells
+        status = raw_status.strip().lower()
+        row_errors: list[str] = []
+
+        if status not in VALID_STATUSES:
+            row_errors.append(
+                f"invalid status {raw_status!r} (expected one of {', '.join(VALID_STATUSES)})"
+            )
+
+        next_dt: datetime | None = None
+        if next_check in NONE_VALUES:
+            next_check_norm = "—"
+        else:
+            next_check_norm = next_check
+            try:
+                next_dt = parse_iso_utc(next_check)
+            except ValueError as exc:
+                row_errors.append(str(exc))
+
+        if status in CLOSED_STATUSES and next_check_norm != "—":
+            row_errors.append(
+                f"status {status!r} must have '—' in Next check, got {next_check!r}"
+            )
+
+        if row_errors:
+            err_msg = "; ".join(row_errors)
+            schema_errors.append(f"{path}:{lineno}: {err_msg}")
+            state = "INVALID"
+        elif status in CLOSED_STATUSES:
+            state = "CLOSED"
+        elif next_dt is None:
+            state = "UNSCHEDULED"
+        elif next_dt <= now:
+            state = "DUE"
+        else:
+            state = "UPCOMING"
+
+        entries.append(
+            MonitorEntry(
+                line=lineno,
+                project=project,
+                topic=topic,
+                status=status,
+                next_check=next_check_norm,
+                trigger=trigger if trigger else "—",
+                artifact=artifact,
+                summary=summary,
+                state=state,
+                next_check_dt=next_dt,
+                error="; ".join(row_errors) if row_errors else None,
+            )
+        )
+
+    return entries, schema_errors
+
+
+def matches_project(entry_project: str, query: str) -> bool:
+    q = query.strip()
+    if not q:
+        return True
+    if entry_project == q:
+        return True
+
+    q_path = Path(q).expanduser()
+    if q in {".", ".."} or q.startswith(("/", "./", "../", "~")) or q_path.exists():
+        resolved_q = q_path.resolve()
+        if entry_project.startswith("/"):
+            proj_path = Path(entry_project).resolve()
+            return resolved_q == proj_path or proj_path in resolved_q.parents
+        return False
+
+    return Path(entry_project).name == q
+
+
+def truncate(text: str, limit: int) -> str:
+    clean = " ".join(text.split())
+    if limit <= 0 or len(clean) <= limit:
+        return clean
+    return clean[: max(1, limit - 1)].rstrip() + "…"
+
+
+def format_table(entries: list[MonitorEntry], *, max_topic: int = 56, max_trigger: int = 44) -> str:
+    if not entries:
+        return "No matching monitors."
+
+    headers = ("STATE", "NEXT CHECK (UTC)", "STATUS", "PROJECT", "TOPIC", "TRIGGER")
+    rows: list[tuple[str, str, str, str, str, str]] = []
+    for e in entries:
+        proj_short = Path(e.project).name if e.project.startswith("/") else e.project
+        rows.append(
+            (
+                e.state,
+                e.next_check,
+                e.status,
+                proj_short or e.project,
+                truncate(e.topic, max_topic),
+                truncate(e.error or e.trigger, max_trigger),
+            )
+        )
+
+    widths = [len(h) for h in headers]
+    for row in rows:
+        for idx, col in enumerate(row):
+            if len(col) > widths[idx]:
+                widths[idx] = len(col)
+
+    def fmt_row(cols: tuple[str, ...]) -> str:
+        padded = [
+            cols[i].ljust(widths[i]) if i < len(cols) - 1 else cols[i]
+            for i in range(len(cols))
+        ]
+        return "  ".join(padded).rstrip()
+
+    sep = tuple("-" * w for w in widths)
+    out = [fmt_row(headers), fmt_row(sep)]
+    out.extend(fmt_row(r) for r in rows)
+    return "\n".join(out)
+
+
+def format_tsv(entries: list[MonitorEntry]) -> str:
+    lines = [
+        "\t".join(
+            (
+                "state",
+                "next_check",
+                "status",
+                "project",
+                "topic",
+                "trigger",
+                "artifact",
+            )
+        )
+    ]
+    for e in entries:
+        fields = (
+            e.state,
+            e.next_check,
+            e.status,
+            e.project,
+            " ".join(e.topic.split()),
+            " ".join((e.error or e.trigger).split()),
+            " ".join(e.artifact.split()),
+        )
+        lines.append("\t".join(f.replace("\t", " ") for f in fields))
+    return "\n".join(lines)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="agents monitor",
+        description=(
+            "List and validate ongoing monitor entries from "
+            "~/.local/share/agent-memory/monitors/index.md."
+        ),
+    )
+    parser.add_argument(
+        "--due",
+        action="store_true",
+        help="show only DUE (and INVALID) open monitors",
+    )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        dest="show_all",
+        help="include concluded and not-monitored entries",
+    )
+    parser.add_argument(
+        "--status",
+        action="append",
+        default=[],
+        metavar="STATUS",
+        help="filter by status (comma-separated or repeatable: active,paused,concluded,not-monitored)",
+    )
+    parser.add_argument(
+        "--project",
+        metavar="PATH_OR_NAME",
+        help="filter by project path (use '.' for current working directory) or repo name",
+    )
+    fmt_group = parser.add_mutually_exclusive_group()
+    fmt_group.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        help="output matching entries as JSON",
+    )
+    fmt_group.add_argument(
+        "--tsv",
+        action="store_true",
+        dest="as_tsv",
+        help="output matching entries as TSV",
+    )
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="do not truncate topic and trigger columns in table output",
+    )
+    parser.add_argument(
+        "--validate",
+        action="store_true",
+        help="validate index schema, statuses, and Next check UTC timestamps",
+    )
+    parser.add_argument(
+        "--index",
+        type=Path,
+        default=None,
+        help="path to monitors/index.md (defaults to $AGENTS_MONITORS_INDEX or ~/.local/share/agent-memory/monitors/index.md)",
+    )
+    parser.add_argument(
+        "--now",
+        default=None,
+        metavar="ISO_UTC",
+        help="override current UTC timestamp (YYYY-MM-DD or YYYY-MM-DDTHH:MMZ)",
+    )
+    parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="run built-in unit tests and exit",
+    )
+    return parser
+
+
+def parse_status_filters(raw_filters: list[str]) -> set[str]:
+    statuses: set[str] = set()
+    for item in raw_filters:
+        for part in item.split(","):
+            val = part.strip().lower()
+            if not val:
+                continue
+            if val not in VALID_STATUSES:
+                raise ValueError(
+                    f"unknown status {val!r} (expected one of {', '.join(VALID_STATUSES)})"
+                )
+            statuses.add(val)
+    return statuses
+
+
+def run_cli(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.self_test:
+        return run_self_test()
+
+    try:
+        now = (
+            parse_iso_utc(args.now)
+            if args.now is not None
+            else datetime.now(timezone.utc)
+        )
+        wanted_statuses = parse_status_filters(args.status)
+    except ValueError as exc:
+        print(f"agents monitor: error: {exc}", file=sys.stderr)
+        return 2
+
+    index_path = (args.index or default_index_path()).expanduser()
+    entries, schema_errors = parse_index(index_path, now)
+
+    if args.validate:
+        if not index_path.exists():
+            print(f"agents monitor: index not found: {index_path}", file=sys.stderr)
+            return 2
+        if schema_errors:
+            for err in schema_errors:
+                print(err, file=sys.stderr)
+            return 2
+        print(f"OK ({len(entries)} entries)")
+        return 0
+
+    for err in schema_errors:
+        print(f"warning: {err}", file=sys.stderr)
+
+    filtered: list[MonitorEntry] = []
+    for entry in entries:
+        if wanted_statuses:
+            if entry.status not in wanted_statuses and entry.state != "INVALID":
+                continue
+        elif not args.show_all:
+            if entry.status not in OPEN_STATUSES and entry.state != "INVALID":
+                continue
+
+        if args.due and entry.state not in {"DUE", "INVALID"}:
+            continue
+
+        if args.project and not matches_project(entry.project, args.project):
+            continue
+
+        filtered.append(entry)
+
+    filtered.sort(key=MonitorEntry.sort_key)
+
+    if args.as_json:
+        print(json.dumps([e.to_dict() for e in filtered], indent=2, ensure_ascii=False))
+    elif args.as_tsv:
+        print(format_tsv(filtered))
+    else:
+        limit_topic = 0 if args.full else 56
+        limit_trigger = 0 if args.full else 44
+        print(format_table(filtered, max_topic=limit_topic, max_trigger=limit_trigger))
+
+    return 0
+
+
+def run_self_test() -> int:
+    sample_md = """\
+# Agent monitors index
+
+| Project | Topic | Status | Next check | Trigger | Monitor & artifacts | Summary / rationale |
+| --- | --- | --- | --- | --- | --- | --- |
+| /tmp/ws/Alpha | Upcoming later | active | 2026-12-25T12:00Z | D+7 check | /tmp/m1.md | clean |
+| /tmp/ws/Alpha | Due earlier | active | 2026-12-20 | D+1 \\| control | /tmp/m2.md | pending |
+| /tmp/ws/Beta | Due today timestamp | paused | 2026-12-22T14:00Z | Unblock at 14:00Z | /tmp/m3.md | waiting |
+| /tmp/ws/Beta | Event-blocked pause | paused | — | Unblock: PR merged | /tmp/m4.md | blocked |
+| /tmp/ws/Alpha | Finished item | concluded | — | — | /tmp/m5.md | PASS |
+| /tmp/ws/Alpha | Skipped item | not-monitored | — | — | /tmp/j1.md | low risk |
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        idx = Path(tmp) / "index.md"
+        idx.write_text(sample_md, encoding="utf-8")
+
+        sub = Path(tmp) / "ws" / "Alpha" / "pkg"
+        sub.mkdir(parents=True)
+        # Re-anchor Alpha rows to real temp dir so subdir matching is exercised.
+        alpha_root = str((Path(tmp) / "ws" / "Alpha").resolve())
+        beta_root = str((Path(tmp) / "ws" / "Beta").resolve())
+        idx.write_text(
+            sample_md.replace("/tmp/ws/Alpha", alpha_root).replace(
+                "/tmp/ws/Beta", beta_root
+            ),
+            encoding="utf-8",
+        )
+
+        now = parse_iso_utc("2026-12-22T15:00Z")
+        entries, errors = parse_index(idx, now)
+        assert not errors, f"unexpected schema errors: {errors}"
+        assert len(entries) == 6, f"expected 6 entries, got {len(entries)}"
+
+        # Escaped pipe preserved in trigger.
+        due_alpha = [e for e in entries if e.topic == "Due earlier"][0]
+        assert due_alpha.trigger == "D+1 | control", due_alpha.trigger
+        assert due_alpha.state == "DUE"
+
+        # Open entries sorted: DUE (2026-12-20) -> DUE (2026-12-22T14:00Z) -> UPCOMING -> UNSCHEDULED.
+        open_sorted = sorted(
+            [e for e in entries if e.status in OPEN_STATUSES],
+            key=MonitorEntry.sort_key,
+        )
+        assert [e.topic for e in open_sorted] == [
+            "Due earlier",
+            "Due today timestamp",
+            "Upcoming later",
+            "Event-blocked pause",
+        ], [e.topic for e in open_sorted]
+
+        # Subdirectory matching via real filesystem path.
+        assert matches_project(alpha_root, str(sub))
+        assert not matches_project(beta_root, str(sub))
+        assert matches_project(beta_root, "Beta")
+
+        # Validate succeeds on clean index and fails on prose in Next check.
+        assert run_cli(["--validate", "--index", str(idx)]) == 0
+
+        bad_idx = Path(tmp) / "bad.md"
+        bad_idx.write_text(
+            sample_md.replace("| 2026-12-20 |", "| tomorrow morning |"),
+            encoding="utf-8",
+        )
+        bad_entries, bad_errors = parse_index(bad_idx, now)
+        assert bad_errors, "expected validation error on non-ISO Next check"
+        bad_sorted = sorted(
+            [e for e in bad_entries if e.status in OPEN_STATUSES],
+            key=MonitorEntry.sort_key,
+        )
+        assert bad_sorted[0].state == "INVALID", bad_sorted[0]
+
+    print("PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(run_cli())

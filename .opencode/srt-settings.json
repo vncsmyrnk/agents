@@ -65,6 +65,8 @@
       "/etc/resolv.conf",
       "/etc/nsswitch.conf",
       "/usr/share/sounds",
+      "@BINDIR@/agents",
+      "@BINDIR@/agents-monitor",
       "~/.local/share/agent-memory",
       "/tmp/utilities-cryptsetup.*/.local/share/agent-memory",
       "~/.config/opencode",

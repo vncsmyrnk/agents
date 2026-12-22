@@ -8,6 +8,7 @@ usage() {
   echo
   echo "commands:"
   echo "  claude"
+  echo "  monitor"
   echo "  opencode"
 }
 
@@ -53,10 +54,26 @@ cmd_opencode() {
   srt --settings "@OPENCODEDIR@/srt-settings.json" -- opencode "${argv[@]}" "$@"
 }
 
+cmd_monitor() {
+  local self_dir
+  self_dir="$(cd "$(dirname "$0")" && pwd)"
+  if [[ -x "$self_dir/agents-monitor" ]]; then
+    exec "$self_dir/agents-monitor" "$@"
+  fi
+  if [[ -x "@BINDIR@/agents-monitor" ]]; then
+    exec "@BINDIR@/agents-monitor" "$@"
+  fi
+  exec agents-monitor "$@"
+}
+
 case "${1:-}" in
 claude)
   shift
   cmd_claude "$@"
+  ;;
+monitor)
+  shift
+  cmd_monitor "$@"
   ;;
 opencode)
   shift

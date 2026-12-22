@@ -6,6 +6,7 @@ copilot-instructions.md
 /.copilot-out
 /.opencode-out
 /agents
+/agents-monitor
 
 # http://www.gnu.org/software/automake
 

@@ -23,6 +23,7 @@ SKILLS = skills/add-agents-requirement/SKILL.md \
 CLEANFILES =
 EXTRA_DIST = \
 	bin/agents \
+	bin/agents-monitor \
 	build/merge-json \
 	.claude/settings.json \
 	.claude/default.mcp.json \
@@ -48,15 +49,20 @@ dist_claude_SCRIPTS = \
 
 agents: bin/agents
 	$(AM_V_GEN)sed \
+		-e 's|@BINDIR[@]|$(bindir)|g' \
 		-e 's|@CLAUDEDIR[@]|$(claudedir)|g' \
 		-e 's|@OPENCODEDIR[@]|$(opencodedir)|g' \
 		< $< > $@
 	$(AM_V_at)chmod u+x $@
 
-nodist_bin_SCRIPTS = \
-	agents
+agents-monitor: bin/agents-monitor
+	$(AM_V_GEN)rm -f $@ && cp $< $@ && chmod u+x $@
 
-CLEANFILES += agents
+nodist_bin_SCRIPTS = \
+	agents \
+	agents-monitor
+
+CLEANFILES += agents agents-monitor
 
 .PHONY: FORCE
 FORCE:
@@ -69,9 +75,10 @@ CLEANFILES += $(claudebuilddir)/CLAUDE.md
 $(claudebuilddir)/settings.json: .claude/settings.json FORCE | $(claudebuilddir)
 	$(AM_V_GEN)rm -f $@
 	$(AM_V_at)if [ -f "$(srcdir)/.claude/settings.private.json" ]; then \
-		"$(srcdir)/build/merge-json" $< "$(srcdir)/.claude/settings.private.json" > $@; \
+		"$(srcdir)/build/merge-json" $< "$(srcdir)/.claude/settings.private.json" \
+			| sed -e 's|@BINDIR[@]|$(bindir)|g' > $@; \
 	else \
-		cp $< $@ && chmod u+w $@; \
+		sed -e 's|@BINDIR[@]|$(bindir)|g' < $< > $@ && chmod u+w $@; \
 	fi
 
 CLEANFILES += $(claudebuilddir)/settings.json
@@ -125,9 +132,10 @@ CLEANFILES += $(opencodebuilddir)/cli.json
 $(opencodebuilddir)/srt-settings.json: .opencode/srt-settings.json FORCE | $(opencodebuilddir)
 	$(AM_V_GEN)rm -f $@
 	$(AM_V_at)if [ -f "$(srcdir)/.opencode/srt-settings.private.json" ]; then \
-		"$(srcdir)/build/merge-json" $< "$(srcdir)/.opencode/srt-settings.private.json" > $@; \
+		"$(srcdir)/build/merge-json" $< "$(srcdir)/.opencode/srt-settings.private.json" \
+			| sed -e 's|@BINDIR[@]|$(bindir)|g' > $@; \
 	else \
-		cp $< $@ && chmod u+w $@; \
+		sed -e 's|@BINDIR[@]|$(bindir)|g' < $< > $@ && chmod u+w $@; \
 	fi
 
 CLEANFILES += $(opencodebuilddir)/srt-settings.json
@@ -140,3 +148,6 @@ clean-local:
 check-local:
 	jq -e '.' $(claudebuilddir)/settings.json $(claudebuilddir)/default.mcp.json >/dev/null
 	jq -e '.' $(opencodebuilddir)/cli.json $(opencodebuilddir)/opencode.json $(opencodebuilddir)/srt-settings.json >/dev/null
+	jq -e '(.sandbox.filesystem.allowRead | index("$(bindir)/agents")) != null and (.sandbox.filesystem.allowRead | index("$(bindir)/agents-monitor")) != null' $(claudebuilddir)/settings.json >/dev/null
+	jq -e '(.filesystem.allowRead | index("$(bindir)/agents")) != null and (.filesystem.allowRead | index("$(bindir)/agents-monitor")) != null' $(opencodebuilddir)/srt-settings.json >/dev/null
+	./agents monitor --self-test >/dev/null

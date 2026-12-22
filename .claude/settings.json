@@ -185,6 +185,8 @@
         "/etc/hosts",
         "/etc/resolv.conf",
         "/etc/nsswitch.conf",
+        "@BINDIR@/agents",
+        "@BINDIR@/agents-monitor",
         "~/.local/share/agent-memory",
         "/tmp/utilities-cryptsetup.*/.local/share/agent-memory",
         "/tmp/utilities-cryptsetup.*/.claude",

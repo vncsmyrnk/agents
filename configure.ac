@@ -26,6 +26,9 @@ AC_SUBST([opencodedir])
 AC_PATH_PROG([JQ], [jq])
 AS_IF([test -z "$JQ"], [AC_MSG_ERROR([jq is required to build and run hooks])])
 
+AC_PATH_PROG([PYTHON3], [python3])
+AS_IF([test -z "$PYTHON3"], [AC_MSG_ERROR([python3 is required to run agents-monitor])])
+
 AC_PATH_PROG([SRT], [srt])
 AS_IF([test -z "$SRT"], [AC_MSG_WARN([srt not found; 'agents opencode' requires srt at runtime])])
 

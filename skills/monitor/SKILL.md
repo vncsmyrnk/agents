@@ -41,7 +41,8 @@ point. Create it if it does not exist. Required columns:
 | Project | Absolute repository root, or `non-project` |
 | Topic | Concise topic name and scope |
 | Status | `active` \| `paused` \| `concluded` \| `not-monitored` |
-| Next check / trigger | Date/time, phase boundary, sample threshold, or `—` when `concluded`/`not-monitored` |
+| Next check | Strict UTC ISO-8601 date/timestamp (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MMZ`) for the earliest pending checkpoint, or `—` when `concluded`, `not-monitored`, or `paused` on a pure external event without a date. Never put prose here |
+| Trigger | Checkpoint context, unblock condition, phase boundary, sample threshold, subsequent checkpoints, or `—` when `concluded`/`not-monitored` |
 | Monitor & artifacts | Absolute path to `monitors/<monitor-stem>.md` (plus companion scripts/probes), or the decision journal when `not-monitored` has no standalone file |
 | Summary / rationale | Current backstop state, final verdict, or explicit reason for `not-monitored` (plus canonical issue/PR links) |
 
@@ -49,14 +50,15 @@ Status semantics:
 
 - `active` — open checkpoints remain; surface at session start for the matching
   project when due or approaching.
-- `paused` — blocked on an external event or user decision; state the unblock
-  trigger in `Next check / trigger`.
-- `concluded` — stop condition met (`PASS` or escalated `FAIL`); retain the row
-  and final verdict for provenance.
+- `paused` — blocked on an external event or user decision; set `Next check` to
+  the target date/time if timed (else `—`) and state the unblock condition in
+  `Trigger`.
+- `concluded` — stop condition met (`PASS` or escalated `FAIL`); set
+  `Next check` to `—` and retain the row and final verdict for provenance.
 - `not-monitored` — explicitly evaluated and confirmed *not* to be monitored
-  continuously; record why (e.g., low risk, covered by generic alerts, or
-  unobservable without new metrics), any residual time-only risks, and any
-  optional one-off spot check.
+  continuously; set `Next check` to `—` and record why (e.g., low risk, covered
+  by generic alerts, or unobservable without new metrics), any residual
+  time-only risks, and any optional one-off spot check.
 
 ## Per-topic monitor record (`monitors/<monitor-stem>.md`)
 
@@ -80,22 +82,25 @@ Create a topic file for every `active` or `paused` monitor (optional for
 
 ## Workflow
 
-1. **Session start:** read `~/.local/share/agent-memory/monitors/index.md`.
-   Surface any `active` (or unblocked `paused`) items matching the current
-   project whose `Next check / trigger` is due or relevant to the user's prompt.
+1. **Session start:** run `agents monitor --project .` (or `agents monitor --due`
+   for cross-project triage; falls back to reading
+   `~/.local/share/agent-memory/monitors/index.md` directly if uninstalled).
+   Surface any `DUE` (or relevant `UPCOMING` / unblocked `paused`) items and
+   read their linked monitor specs.
 2. **Register or decide:** when a change ships, a campaign window opens, or the
    user asks whether to keep monitoring:
    - If monitoring applies, create `monitors/<monitor-stem>.md`, place its
      probes/scripts in `monitors/<monitor-stem>/`, and add an `active` row to
-     `monitors/index.md`.
+     `monitors/index.md` with a strict UTC ISO-8601 `Next check`.
    - If the confirmed outcome is *not* to monitor, add or update a
-     `not-monitored` row in `monitors/index.md` with the rationale and linked
-     journal.
+     `not-monitored` row (`Next check`: `—`) in `monitors/index.md` with the
+     rationale and linked journal.
 3. **Execute a check:** run probes read-only, persist sanitized outputs in
    `monitors/<monitor-stem>/`, record the snapshot timestamp before claiming
    zero events, evaluate against the backstop (`INCONCLUSIVE` when sample count
-   or aging threshold is unmet), append to the check log, and update
-   `monitors/index.md` (`Next check / trigger` or `Status: concluded`).
+   or aging threshold is unmet), append to the check log, update
+   `monitors/index.md` (`Next check`, `Trigger`, or `Status: concluded`), and
+   verify with `agents monitor --validate`.
 4. **Promote durable learnings:** if a check uncovers a lasting project fact or
    reusable cross-topic tool, promote it to its canonical home (`memory/`,
    `scripts/`, or project docs) and record session activity via
@@ -110,10 +115,10 @@ Create a topic file for every `active` or `paused` monitor (optional for
 ## Example (`monitors/index.md`)
 
 ```markdown
-| Project | Topic | Status | Next check / trigger | Monitor & artifacts | Summary / rationale |
-| --- | --- | --- | --- | --- | --- |
-| /path/to/api | Checkout refusal cancel (#412) | active | 2026-11-30 (≥3 refusals aged ≥12h + D+2 sync) | /home/user/.local/share/agent-memory/monitors/2026-11-27-checkout-refusal-412.md (+ dir: check-ledger.py, sync-check.sql) | T0 27/11 13:59Z; 1/3 refusals so far (INCONCLUSIVE) |
-| /path/to/api | Quote validation rollout (#510) | not-monitored | — | /home/user/.local/share/agent-memory/journals/2026-12-10-postdeploy-510.md | UI + 30m metrics clean; 400s mix causes (~2 quotes/day); generic 5xx alerts suffice |
+| Project | Topic | Status | Next check | Trigger | Monitor & artifacts | Summary / rationale |
+| --- | --- | --- | --- | --- | --- | --- |
+| /path/to/api | Checkout refusal cancel (#412) | active | 2026-11-30 | ≥3 refusals aged ≥12h + D+2 sync | /home/user/.local/share/agent-memory/monitors/2026-11-27-checkout-refusal-412.md (+ dir: check-ledger.py, sync-check.sql) | T0 27/11 13:59Z; 1/3 refusals so far (INCONCLUSIVE) |
+| /path/to/api | Quote validation rollout (#510) | not-monitored | — | — | /home/user/.local/share/agent-memory/journals/2026-12-10-postdeploy-510.md | UI + 30m metrics clean; 400s mix causes (~2 quotes/day); generic 5xx alerts suffice |
 ```
 
 ## Rationalizations to reject
