@@ -23,6 +23,25 @@ expand_tilde() {
   fi
 }
 
+collect_resolved_targets() {
+  local srt_config="$1"
+  local field="$2"
+  local -a entries=()
+  mapfile -t entries < <(jq -r --arg f "$field" '(.filesystem[$f] // [])[]' "$srt_config")
+  local entry=""
+  for entry in "${entries[@]}"; do
+    local expanded=""
+    expanded="$(expand_tilde "$entry")"
+    if [[ -e "$expanded" || -L "$expanded" ]]; then
+      local real=""
+      real="$(readlink -f "$expanded" 2>/dev/null || true)"
+      if [[ -n "$real" && "$real" != "$expanded" ]]; then
+        printf '%s\n' "$real"
+      fi
+    fi
+  done
+}
+
 run_with_sandbox() {
   local srt_config="$1"
   shift
@@ -30,11 +49,15 @@ run_with_sandbox() {
     shift
   fi
 
+  local runtime_base="${XDG_RUNTIME_DIR:-/tmp}"
   local tmpd=""
+  local sandbox_tmp=""
   local caddy_pid=""
-  tmpd="$(mktemp -d "${TMPDIR:-/tmp}/agents-session.XXXXXX")"
+  tmpd="$(mktemp -d "$runtime_base/agents-session.XXXXXX")"
   chmod 700 "$tmpd"
-  trap '[[ -n "${caddy_pid:-}" ]] && kill "$caddy_pid" 2>/dev/null || true; [[ -n "${tmpd:-}" ]] && rm -rf "$tmpd"' EXIT INT TERM
+  sandbox_tmp="$(mktemp -d "${TMPDIR:-/tmp}/agents-tmp.XXXXXX")"
+  chmod 700 "$sandbox_tmp"
+  trap '[[ -n "${caddy_pid:-}" ]] && kill "$caddy_pid" 2>/dev/null || true; [[ -n "${tmpd:-}" ]] && rm -rf "$tmpd"; [[ -n "${sandbox_tmp:-}" ]] && rm -rf "$sandbox_tmp"' EXIT INT TERM
 
   local sock="$tmpd/proxy.sock"
   local srt_runtime_cfg="$tmpd/srt-settings.json"
@@ -112,25 +135,37 @@ run_with_sandbox() {
     fi
   fi
 
+  local extra_read_json="[]"
+  local extra_write_json="[]"
+  extra_read_json="$( { printf '%s\n' "$sandbox_tmp"; collect_resolved_targets "$srt_config" allowRead; } | jq -R . | jq -s 'unique' )"
+  extra_write_json="$( { printf '%s\n' "$sandbox_tmp"; collect_resolved_targets "$srt_config" allowWrite; } | jq -R . | jq -s 'unique' )"
+
   if [[ "$caddy_started" == true ]]; then
-    jq --arg sock "$sock" '.network.mitmProxy.socketPath = $sock' "$srt_config" >"$srt_runtime_cfg"
+    jq --arg sock "$sock" \
+       --argjson er "$extra_read_json" \
+       --argjson ew "$extra_write_json" \
+       '.network.mitmProxy.socketPath = $sock
+        | .filesystem.allowRead = ((.filesystem.allowRead // []) + $er | unique)
+        | .filesystem.allowWrite = ((.filesystem.allowWrite // []) + $ew | unique)' \
+       "$srt_config" >"$srt_runtime_cfg"
   else
-    jq 'del(.network.mitmProxy)' "$srt_config" >"$srt_runtime_cfg"
+    jq --argjson er "$extra_read_json" \
+       --argjson ew "$extra_write_json" \
+       'del(.network.mitmProxy)
+        | .filesystem.allowRead = ((.filesystem.allowRead // []) + $er | unique)
+        | .filesystem.allowWrite = ((.filesystem.allowWrite // []) + $ew | unique)' \
+       "$srt_config" >"$srt_runtime_cfg"
   fi
 
-  srt --settings "$srt_runtime_cfg" -- "$@"
+  TMPDIR="$sandbox_tmp" srt --settings "$srt_runtime_cfg" -- "$@"
 }
 
 cmd_claude() {
-  # TODO: remove specific agent memory glob and symlinks check
   local claudedir
   claudedir="$(readlink -f "@CLAUDEDIR@")"
-  local argv=(--mcp-config "$claudedir/default.mcp.json" --add-dir "/tmp/claude-$(command id -u)" --add-dir "$claudedir")
-  if test -d /tmp/utilities-cryptsetup.*/.local/share/agent-memory; then
-    for d in /tmp/utilities-cryptsetup.*/.local/share/agent-memory; do
-      [[ -d "$d" ]] && argv+=(--add-dir "$d")
-    done
-  fi
+  local memdir
+  memdir="$(readlink -f "$HOME/.local/share/agent-memory" 2>/dev/null || printf '%s' "$HOME/.local/share/agent-memory")"
+  local argv=(--mcp-config "$claudedir/default.mcp.json" --add-dir "$claudedir" --add-dir "$memdir")
   case "${1:-}" in
   --agents-unattended)
     shift

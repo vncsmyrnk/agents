@@ -18,8 +18,6 @@
       "Read(//tmp/**/*.pem)",
       "Read(~/.claude/.credentials.json)",
       "Read(~/.claude/sessions/**)",
-      "Read(//tmp/utilities-cryptsetup*/.claude/.credentials.json)",
-      "Read(//tmp/utilities-cryptsetup*/.claude/sessions/**)",
       "Read(~/.ssh/**)",
       "Read(~/.config/**)",
       "Read(~/.gnupg/**)",
@@ -57,8 +55,7 @@
       "mcp__claude_ai_Google_Slides__read_slide_page",
       "mcp__claude_ai_Google_Slides__read_slide_page_thumbnail",
       "mcp__claude_ai_Meetings__list_meetings",
-      "Edit(~/.local/share/agent-memory/**)",
-      "Edit(//tmp/utilities-cryptsetup.*/.local/share/agent-memory/**)"
+      "Edit(~/.local/share/agent-memory/**)"
     ],
     "ask": [
       "mcp__github__add_comment_to_pending_review",

@@ -14,12 +14,10 @@
   },
   "filesystem": {
     "allowRead": [
-      "~/.claude",
-      "/tmp/utilities-cryptsetup.*/.claude"
+      "~/.claude"
     ],
     "allowWrite": [
-      "~/.claude",
-      "/tmp/utilities-cryptsetup.*/.claude"
+      "~/.claude"
     ]
   }
 }
