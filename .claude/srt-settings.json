@@ -1,0 +1,25 @@
+{
+  "network": {
+    "allowedDomains": [
+      "docs.google.com",
+      "developers.openai.com",
+      "developers.inter.co",
+      "docs.pagar.me",
+      "api.pagar.me",
+      "api.stripe.com",
+      "developer.apple.com",
+      "itunes.apple.com",
+      "models.opencode.ai"
+    ]
+  },
+  "filesystem": {
+    "allowRead": [
+      "~/.claude",
+      "/tmp/utilities-cryptsetup.*/.claude"
+    ],
+    "allowWrite": [
+      "~/.claude",
+      "/tmp/utilities-cryptsetup.*/.claude"
+    ]
+  }
+}

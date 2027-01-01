@@ -2,6 +2,7 @@ CLAUDE.md
 copilot-instructions.md
 /claude-unattended
 /*.tar.gz
+/.agents-out
 /.claude-out
 /.copilot-out
 /.opencode-out
@@ -66,8 +67,12 @@ m4/lt~obsolete.m4
 Makefile
 
 # Private, company-specific settings merged at install time
+/.agents/Caddyfile.private
+/.agents/secrets.private.json
+/.agents/srt-settings.private.json
 /.claude/settings.private.json
 /.claude/default.mcp.private.json
+/.claude/srt-settings.private.json
 /.opencode/opencode.private.json
 /.opencode/cli.private.json
 /.opencode/srt-settings.private.json

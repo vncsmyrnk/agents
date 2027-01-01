@@ -16,15 +16,17 @@ This copies `AGENTS.md` into the locations each agent reads on startup:
 
 | Tool | Location |
 | --- | --- |
-| Claude Code | `~/.claude/CLAUDE.md`, `~/.claude/settings.json`, `~/.claude/settings.unattended.json` |
-| OpenCode | `~/.config/opencode/AGENTS.md`, `~/.config/opencode/opencode.json`, `~/.config/opencode/cli.json`, `~/.config/opencode/srt-settings.json`, `~/.config/opencode/Caddyfile` |
+| Shared runtime | `~/.config/agents/Caddyfile`, `~/.config/agents/secrets.json`, `~/.config/agents/srt-claude.json`, `~/.config/agents/srt-opencode.json` |
+| Claude Code | `~/.claude/CLAUDE.md`, `~/.claude/settings.json`, `~/.claude/settings.unattended.json`, `~/.claude/default.mcp.json` |
+| OpenCode | `~/.config/opencode/AGENTS.md`, `~/.config/opencode/opencode.json`, `~/.config/opencode/cli.json` |
 
 ### Private settings
 
-Company- or machine-specific settings (e.g. MCP permission rules naming internal tools) live in gitignored `*.private.json` files that `make install` merges into the installed configs (requires `jq`: objects deep-merge and arrays are concatenated):
+Company- or machine-specific settings (e.g. MCP permission rules, internal MCP routes, or secret loaders) live in gitignored `*.private*` files that `make install` merges into the installed configs (JSON uses `jq`: objects deep-merge and arrays concatenate; `Caddyfile.private` is appended):
 
-- Claude Code: `.claude/settings.private.json` → `~/.claude/settings.json`, `.claude/default.mcp.private.json` → `~/.claude/default.mcp.json`.
-- OpenCode: `.opencode/opencode.private.json` → `~/.config/opencode/opencode.json`, `.opencode/cli.private.json` → `~/.config/opencode/cli.json`, `.opencode/srt-settings.private.json` → `~/.config/opencode/srt-settings.json`.
+- Shared (`~/.config/agents/`, host-only and unreadable from inside `srt`): `.agents/Caddyfile.private` → `~/.config/agents/Caddyfile`, `.agents/secrets.private.json` → `~/.config/agents/secrets.json`, `.agents/srt-settings.private.json` → merged into both `srt-claude.json` and `srt-opencode.json`.
+- Claude Code: `.claude/settings.private.json` → `~/.claude/settings.json`, `.claude/default.mcp.private.json` → `~/.claude/default.mcp.json`, `.claude/srt-settings.private.json` → `~/.config/agents/srt-claude.json`.
+- OpenCode: `.opencode/opencode.private.json` → `~/.config/opencode/opencode.json`, `.opencode/cli.private.json` → `~/.config/opencode/cli.json`, `.opencode/srt-settings.private.json` → `~/.config/agents/srt-opencode.json`.
 
 Example (`.claude/settings.private.json`):
 
@@ -36,14 +38,14 @@ Example (`.claude/settings.private.json`):
 
 `make install` installs the `agents` wrapper and `agents-monitor` CLI:
 
-- `agents claude [--agents-unattended] [args...]` — passes `--mcp-config ~/.claude/default.mcp.json` (and `--settings ~/.claude/settings.unattended.json` when unattended).
+- `agents claude [--agents-unattended] [args...]` — wraps `claude` in `srt` using `~/.config/agents/srt-claude.json` + a per-session host Caddy Unix socket (`--mcp-config ~/.claude/default.mcp.json`, plus `--settings ~/.claude/settings.unattended.json` when unattended).
 - `agents monitor [--due] [--status STATUS] [--project PATH] [--all] [--json|--tsv] [--validate]` — delegates to `agents-monitor` to list and validate entries in `~/.local/share/agent-memory/monitors/index.md`, sorted by due state, UTC `Next check` timestamp, and status (allowlisted read-only inside both sandboxes).
-- `agents opencode [--agents-unattended] [args...]` — wraps `opencode --standalone` in `srt` using `~/.config/opencode/srt-settings.json` (and sets `AGENTS_UNATTENDED=1` + `--auto` when unattended).
+- `agents opencode [--agents-unattended] [args...]` — wraps `opencode --standalone` in `srt` using `~/.config/agents/srt-opencode.json` + a per-session host Caddy Unix socket (and sets `AGENTS_UNATTENDED=1` + `--auto` when unattended).
 
-Notes on OpenCode parity with Claude Code:
+Notes on the shared sandbox & proxy layer:
 
-- `srt` provides the OS-level filesystem/network sandbox (`--standalone` ensures the server and tools run inside `srt` rather than the host background service).
-- Remote MCP servers: `github` connects through a host-side Caddy v2 reverse proxy launched by `agents opencode` (injecting `gh auth token` outside `srt`); `context7` uses OpenCode's native OAuth (`/mcps` or `opencode mcp auth`) or API-key headers via `.opencode/opencode.private.json`.
+- `srt` provides whole-process OS-level filesystem/network sandboxing for both Claude Code (inner sandbox disabled) and OpenCode (`--standalone`).
+- Remote MCP servers (e.g. `http://github.mcp.internal/mcp`) route via `srt` `network.mitmProxy` to a per-session host-side Caddy v2 Unix socket (`0600`), injecting secrets resolved from `~/.config/agents/secrets.json` (e.g. `gh auth token`, `sops exec-env`) outside `srt`.
 - Claude-specific features without 1:1 OpenCode equivalents — bash `statusLine`, Claude marketplace plugins, and the unattended `SessionStart` shell hook — are intentionally omitted.
 
 ## Skills

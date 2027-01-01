@@ -1,18 +1,12 @@
 {
   "mcpServers": {
     "context7": {
-      "type": "stdio",
-      "command": "npx",
-      "args": [
-        "-y",
-        "@upstash/context7-mcp"
-      ],
-      "headersHelper": "printf '{\"Authorization\":\"Bearer %s\"}' \"$(sops exec-env ~/.config/utilities/sops/claude-code.env \"printenv CONTEXT7_API_KEY\")\""
+      "type": "http",
+      "url": "http://context7.mcp.internal/mcp"
     },
     "github": {
       "type": "http",
-      "url": "https://api.githubcopilot.com/mcp",
-      "headersHelper": "printf '{\"Authorization\":\"Bearer %s\"}' \"$(gh auth token)\""
+      "url": "http://github.mcp.internal/mcp"
     },
     "gcloud-observability": {
       "command": "npx",

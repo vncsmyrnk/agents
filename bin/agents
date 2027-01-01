@@ -12,9 +12,120 @@ usage() {
   echo "  monitor   list pending monitor tasks"
 }
 
+expand_tilde() {
+  local val="$1"
+  if [[ "$val" == "~" ]]; then
+    printf '%s' "$HOME"
+  elif [[ "$val" == "~/"* ]]; then
+    printf '%s' "$HOME/${val#~/}"
+  else
+    printf '%s' "$val"
+  fi
+}
+
+run_with_sandbox() {
+  local srt_config="$1"
+  shift
+  if [[ "${1:-}" == "--" ]]; then
+    shift
+  fi
+
+  local tmpd=""
+  local caddy_pid=""
+  tmpd="$(mktemp -d "${TMPDIR:-/tmp}/agents-session.XXXXXX")"
+  chmod 700 "$tmpd"
+  trap '[[ -n "${caddy_pid:-}" ]] && kill "$caddy_pid" 2>/dev/null || true; [[ -n "${tmpd:-}" ]] && rm -rf "$tmpd"' EXIT INT TERM
+
+  local sock="$tmpd/proxy.sock"
+  local srt_runtime_cfg="$tmpd/srt-settings.json"
+  local caddyfile="@AGENTSDIR@/Caddyfile"
+  local secrets_file="@AGENTSDIR@/secrets.json"
+  local caddy_started=false
+
+  if [[ -f "$caddyfile" ]] && command -v caddy >/dev/null 2>&1; then
+    local -a caddy_env=("AGENTS_PROXY_SOCKET=$sock")
+    if [[ -f "$secrets_file" ]]; then
+      local -a env_keys=()
+      mapfile -t env_keys < <(jq -r '(.env // {}) | keys[]' "$secrets_file")
+      local key=""
+      for key in "${env_keys[@]}"; do
+        local -a raw_cmd=()
+        local -a cmd=()
+        local optional="false"
+        mapfile -t raw_cmd < <(jq -r --arg k "$key" '.env[$k].command[]' "$secrets_file")
+        optional="$(jq -r --arg k "$key" '(.env[$k].optional // false) | tostring' "$secrets_file")"
+        local arg=""
+        for arg in "${raw_cmd[@]}"; do
+          cmd+=("$(expand_tilde "$arg")")
+        done
+        local val=""
+        if [[ ${#cmd[@]} -gt 0 ]] && command -v "${cmd[0]}" >/dev/null 2>&1 && val="$("${cmd[@]}" 2>/dev/null)" && [[ -n "$val" ]]; then
+          caddy_env+=("$key=$val")
+        elif [[ "$optional" != "true" ]]; then
+          echo "agents: failed to resolve required secret '$key'" >&2
+          return 1
+        fi
+        unset val
+      done
+    fi
+
+    local -a caddy_cmd=(env "${caddy_env[@]}" caddy run --config "$caddyfile" --adapter caddyfile)
+    unset caddy_env
+
+    if [[ -f "$secrets_file" ]]; then
+      local wrapper_count=0
+      wrapper_count="$(jq -r '(.wrappers // []) | length' "$secrets_file")"
+      local i=0
+      for ((i = wrapper_count - 1; i >= 0; i--)); do
+        local -a raw_wrap=()
+        local -a wrap=()
+        mapfile -t raw_wrap < <(jq -r --argjson i "$i" '.wrappers[$i][]' "$secrets_file")
+        local arg=""
+        for arg in "${raw_wrap[@]}"; do
+          wrap+=("$(expand_tilde "$arg")")
+        done
+        if [[ ${#wrap[@]} -gt 0 ]]; then
+          caddy_cmd=("${wrap[@]}" "${caddy_cmd[@]}")
+        fi
+      done
+    fi
+
+    "${caddy_cmd[@]}" >"$tmpd/caddy.log" 2>&1 &
+    caddy_pid=$!
+    unset caddy_cmd
+
+    local attempt=0
+    for attempt in $(seq 1 30); do
+      if [[ -S "$sock" ]]; then
+        caddy_started=true
+        break
+      fi
+      if ! kill -0 "$caddy_pid" 2>/dev/null; then
+        echo "agents: caddy exited before creating proxy socket" >&2
+        return 1
+      fi
+      sleep 0.1
+    done
+    if [[ "$caddy_started" != true ]]; then
+      echo "agents: timed out waiting for caddy proxy socket" >&2
+      return 1
+    fi
+  fi
+
+  if [[ "$caddy_started" == true ]]; then
+    jq --arg sock "$sock" '.network.mitmProxy.socketPath = $sock' "$srt_config" >"$srt_runtime_cfg"
+  else
+    jq 'del(.network.mitmProxy)' "$srt_config" >"$srt_runtime_cfg"
+  fi
+
+  srt --settings "$srt_runtime_cfg" -- "$@"
+}
+
 cmd_claude() {
   # TODO: remove specific agent memory glob and symlinks check
-  local argv=(--mcp-config "@CLAUDEDIR@/default.mcp.json" --add-dir "/tmp/claude-$(command id -u)" --add-dir "$(readlink -f "$HOME/.claude")")
+  local claudedir
+  claudedir="$(readlink -f "@CLAUDEDIR@")"
+  local argv=(--mcp-config "$claudedir/default.mcp.json" --add-dir "/tmp/claude-$(command id -u)" --add-dir "$claudedir")
   if test -d /tmp/utilities-cryptsetup.*/.local/share/agent-memory; then
     for d in /tmp/utilities-cryptsetup.*/.local/share/agent-memory; do
       [[ -d "$d" ]] && argv+=(--add-dir "$d")
@@ -23,10 +134,10 @@ cmd_claude() {
   case "${1:-}" in
   --agents-unattended)
     shift
-    argv+=(--settings "@CLAUDEDIR@/settings.unattended.json")
+    argv+=(--settings "$claudedir/settings.unattended.json")
     ;;
   esac
-  exec claude "${argv[@]}" "$@"
+  CLAUDE_CONFIG_DIR="$claudedir" run_with_sandbox "@AGENTSDIR@/srt-claude.json" -- claude "${argv[@]}" "$@"
 }
 
 cmd_opencode() {
@@ -38,20 +149,7 @@ cmd_opencode() {
     argv+=(--auto)
     ;;
   esac
-
-  local caddy_pid=""
-  local caddyfile="@OPENCODEDIR@/Caddyfile"
-  if [[ -f "$caddyfile" ]] && command -v caddy >/dev/null 2>&1 && command -v gh >/dev/null 2>&1; then
-    local gh_token=""
-    if gh_token="$(gh auth token 2>/dev/null)" && [[ -n "$gh_token" ]]; then
-      GITHUB_MCP_TOKEN="$gh_token" caddy run --config "$caddyfile" --adapter caddyfile >/dev/null 2>&1 &
-      caddy_pid=$!
-      unset gh_token
-      trap '[[ -n "${caddy_pid:-}" ]] && kill "$caddy_pid" 2>/dev/null || true' EXIT INT TERM
-    fi
-  fi
-
-  srt --settings "@OPENCODEDIR@/srt-settings.json" -- opencode "${argv[@]}" "$@"
+  run_with_sandbox "@AGENTSDIR@/srt-opencode.json" -- opencode "${argv[@]}" "$@"
 }
 
 cmd_monitor() {

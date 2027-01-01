@@ -57,15 +57,17 @@
     "servers": {
       "context7": {
         "type": "remote",
-        "url": "https://mcp.context7.com/mcp"
+        "url": "http://context7.mcp.internal/mcp",
+        "oauth": false
       },
       "github": {
         "type": "remote",
-        "url": "http://127.0.0.2:19876/mcp",
+        "url": "http://github.mcp.internal/mcp",
         "oauth": false
       },
       "gcloud-observability": {
         "type": "local",
+        "protocol": "legacy",
         "command": [
           "npx",
           "-y",

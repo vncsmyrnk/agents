@@ -1,0 +1,19 @@
+{
+	admin off
+	auto_https off
+	default_bind unix/{$AGENTS_PROXY_SOCKET}|0600
+}
+
+http://github.mcp.internal {
+	reverse_proxy https://api.githubcopilot.com {
+		header_up Authorization "Bearer {env.GITHUB_MCP_TOKEN}"
+		flush_interval -1
+	}
+}
+
+http://context7.mcp.internal {
+	reverse_proxy https://mcp.context7.com {
+		header_up CONTEXT7_API_KEY "{env.CONTEXT7_API_KEY}"
+		flush_interval -1
+	}
+}
